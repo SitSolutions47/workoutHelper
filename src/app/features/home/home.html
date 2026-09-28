@@ -5,6 +5,15 @@
 </app-page-header>
 
 <main class="page">
+  <a class="tool-link card" routerLink="/listen">
+    <span class="item-icon"><app-icon name="mic" /></span>
+    <span class="item-text">
+      <span class="tool-title">{{ t().home.listener }}</span>
+      <span class="item-summary">{{ t().home.listenerSummary }}</span>
+    </span>
+    <app-icon name="chevron-right" />
+  </a>
+
   @if (isEmpty()) {
     <p class="hint">{{ t().home.empty }}</p>
   }

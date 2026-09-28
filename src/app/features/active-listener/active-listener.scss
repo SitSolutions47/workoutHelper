@@ -1,0 +1,169 @@
+:host {
+  display: block;
+}
+
+.clock-card {
+  --tone-bg: var(--color-surface);
+  --tone-fg: var(--color-text);
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 1.25rem 1rem;
+  background: var(--tone-bg);
+  color: var(--tone-fg);
+  text-align: center;
+  transition: background-color 300ms ease;
+}
+
+.clock-card--work {
+  --tone-bg: var(--phase-work-bg);
+  --tone-fg: var(--phase-work-fg);
+}
+
+.clock-card--rest {
+  --tone-bg: var(--phase-rest-bg);
+  --tone-fg: var(--phase-rest-fg);
+}
+
+.clock-card--done {
+  --tone-bg: var(--phase-prep-bg);
+  --tone-fg: var(--phase-prep-fg);
+}
+
+.clock-label {
+  font-size: 1.125rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.clock {
+  font-size: clamp(4.5rem, 24vw, 8rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.progress {
+  width: 100%;
+  height: 0.5rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tone-fg) 25%, transparent);
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--tone-fg);
+  transform-origin: left;
+}
+
+.clock-detail {
+  min-height: 1.45em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+
+  .button {
+    flex: 1 1 auto;
+  }
+}
+
+.listen {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.listen-button {
+  min-height: 3.5rem;
+  font-size: 1.125rem;
+}
+
+.listening {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+}
+
+.listening-dot {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--color-accent);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.3;
+    transform: scale(0.7);
+  }
+}
+
+.feedback {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.heard {
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.feedback-message {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.feedback-message--muted {
+  color: var(--color-text-muted);
+  font-size: 1rem;
+}
+
+.laps {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lap {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--color-border);
+  font-variant-numeric: tabular-nums;
+
+  &:first-child {
+    border-top: 0;
+  }
+}
+
+.lap-time {
+  font-weight: 700;
+}
+
+.commands {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0.75rem 0 0;
+}
+
+.command-say {
+  font-weight: 700;
+}
+
+.command-does {
+  margin: 0;
+  color: var(--color-text-muted);
+}

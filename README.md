@@ -20,6 +20,30 @@ signal tones — so you react instead of anticipating.
 - The screen stays awake during a workout, and the current configuration is restored on the next
   visit
 
+### Active Listener (voice control)
+
+A timer and stopwatch you control by voice, hands-free, in German or English. Tap **Start
+listening** once, then just say what you need:
+
+| Say (German / English)                       | Does                                                         |
+| -------------------------------------------- | ------------------------------------------------------------ |
+| „Timer 3 Minuten“ / "Start timer 3 minutes"  | Counts a round down; without a length, reuses the last one   |
+| „Pause 1 Minute“ / "Break 1 minute"          | Counts a break down                                          |
+| „Stoppuhr starten“ / "Start stopwatch"       | Starts the stopwatch from zero                               |
+| „Neue Runde“ / "New round"                   | Next round: restarts the countdown, or takes a stopwatch lap |
+| „Pause“, „Stopp“ / "Pause", "Stop"           | Pauses                                                       |
+| „Weiter“ / "Continue", "Resume"              | Resumes                                                      |
+| „Stoppuhr neu starten“ / "Restart stopwatch" | Starts over; "Restart" alone restarts whatever is running    |
+| „Zeit“ / "Time"                              | Speaks the time left, or the stopwatch time                  |
+| „Zurücksetzen“ / "Reset"                     | Clears everything                                            |
+
+- Durations are understood as digits or words: „1 Minute 30“, „eineinhalb Minuten“, "thirty
+  seconds", "1:30"
+- Every command is confirmed with a sound (bell, beep); a countdown ends with the triple bell
+- Commands in both languages are always understood; the recognizer listens in the app language,
+  so the other language works best for words both share ("Timer", "Stopp", "Pause")
+- Words that aren't a command are ignored, so talking during a workout does nothing
+
 ## Development
 
 ```bash
@@ -36,7 +60,7 @@ screen wake lock stays off there.
 
 ```
 src/app/
-  core/          i18n, theme, storage, audio playback, wake lock, navigation
+  core/          i18n, theme, storage, audio playback, speech recognition, wake lock, navigation
   shared/        icon, page header, touch stepper (a Signal Forms control)
   features/
     home/        tool list
@@ -46,6 +70,9 @@ src/app/
       services/    running session (clock + cues), presets (draft/history/favorites)
       timer-*/     setup, run and presets screens
       sounds/      the sound catalog
+    active-listener/ the voice-controlled timer and stopwatch
+      model/       pure parsers: spoken durations and voice commands (German + English)
+      services/    the clock (countdown, break, stopwatch with rounds)
 tools/sounds/    scripts that generate public/sounds via ComfyUI (see its README)
 ```
 
@@ -68,3 +95,8 @@ layout and how to regenerate them with a different voice.
 - Cues that come due while the page was throttled in the background are skipped rather than fired
   as a burst when the page comes back.
 - On iPhones, the hardware silent switch mutes Web Audio. Ring mode must be on.
+- Voice control uses the browser's Web Speech API: Chrome, Edge and Safari support it, Firefox
+  doesn't. Chrome sends the audio to Google's speech service, so it needs a network connection.
+  The microphone needs a secure context (https or localhost) and the user's permission.
+- Recognition stops while the page is hidden or the screen is locked; the Active Listener keeps the
+  screen awake while listening and resumes listening when the page is shown again.

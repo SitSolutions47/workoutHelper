@@ -1,0 +1,111 @@
+<app-page-header [heading]="t().listener.heading" backLink="/" />
+
+<main class="page">
+  <section class="card clock-card clock-card--{{ tone() }}" aria-labelledby="listener-clock-label">
+    <h2 id="listener-clock-label" class="clock-label">{{ label() }}</h2>
+    <div class="clock" role="timer" aria-labelledby="listener-clock-label">{{ clockText() }}</div>
+    @if (progressTransform(); as transform) {
+      <div class="progress" aria-hidden="true">
+        <div class="progress-fill" [style.transform]="transform"></div>
+      </div>
+    }
+    <p class="clock-detail">{{ detail() }}</p>
+  </section>
+  <p class="visually-hidden" aria-live="polite">{{ endAnnouncement() }}</p>
+
+  @if (clock.status() !== 'idle') {
+    <div class="controls">
+      @if (clock.status() !== 'finished') {
+        <button type="button" class="button button--secondary" (click)="togglePause()">
+          @if (clock.status() === 'paused') {
+            <app-icon name="play" />
+            {{ t().run.resume }}
+          } @else {
+            <app-icon name="pause" />
+            {{ t().run.pause }}
+          }
+        </button>
+      }
+      <button type="button" class="button button--secondary" (click)="newRound()">
+        <app-icon name="skip-next" />
+        {{ t().listener.newRound }}
+      </button>
+      <button type="button" class="button button--secondary" (click)="reset()">
+        <app-icon name="stop" />
+        {{ t().listener.reset }}
+      </button>
+    </div>
+  }
+
+  <section class="card listen">
+    @if (supported) {
+      <button
+        type="button"
+        class="button listen-button"
+        [class.button--primary]="!listening()"
+        [class.button--secondary]="listening()"
+        aria-describedby="listener-language-hint"
+        (click)="toggleListening()"
+      >
+        @if (listening()) {
+          <app-icon name="mic-off" />
+          {{ t().listener.stop }}
+        } @else {
+          <app-icon name="mic" />
+          {{ t().listener.start }}
+        }
+      </button>
+      @if (listening()) {
+        <p class="listening">
+          <span class="listening-dot" aria-hidden="true"></span>
+          {{ t().listener.listening }}
+        </p>
+      }
+      @if (error(); as error) {
+        <p class="error-text" role="alert">{{ t().listener.errors[error] }}</p>
+      }
+      <p id="listener-language-hint" class="hint">{{ t().listener.languageHint }}</p>
+    } @else {
+      <p class="error-text">{{ t().listener.unsupported }}</p>
+    }
+    <div class="feedback" aria-live="polite">
+      @if (feedback(); as current) {
+        @if (current.heard) {
+          <span class="heard">{{ t().listener.heard(current.heard) }}</span>
+        }
+        <span class="feedback-message" [class.feedback-message--muted]="!current.understood">
+          {{ current.message }}
+        </span>
+      }
+    </div>
+  </section>
+
+  @if (laps().length > 0) {
+    <section class="card" aria-labelledby="listener-laps-heading">
+      <h2 id="listener-laps-heading" class="section-heading">{{ t().listener.laps }}</h2>
+      <ol class="laps" role="list">
+        @for (lap of laps(); track lap.round) {
+          <li class="lap">
+            <span>{{ t().listener.lap(lap.round) }}</span>
+            <span class="lap-time">{{ lap.time }}</span>
+          </li>
+        }
+      </ol>
+    </section>
+  }
+
+  <section class="card" aria-labelledby="listener-commands-heading">
+    <h2 id="listener-commands-heading" class="section-heading card-heading">
+      <app-icon name="campaign" />
+      {{ t().listener.commandsHeading }}
+    </h2>
+    <dl class="commands">
+      @for (command of t().listener.commands; track command.say) {
+        <div>
+          <dt class="command-say">{{ command.say }}</dt>
+          <dd class="command-does">{{ command.does }}</dd>
+        </div>
+      }
+    </dl>
+  </section>
+</main>

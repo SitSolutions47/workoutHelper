@@ -20,7 +20,8 @@
   list-style: none;
 }
 
-.item {
+.item,
+.tool-link {
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -30,6 +31,10 @@
   border: 0;
   color: inherit;
   text-align: left;
+}
+
+.tool-link {
+  text-decoration: none;
 }
 
 .item-icon {
@@ -73,7 +78,8 @@
   }
 }
 
-.item-title {
+.item-title,
+.tool-title {
   font-size: 1.0625rem;
   font-weight: 700;
   line-height: 1.3;

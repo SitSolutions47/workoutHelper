@@ -18,5 +18,11 @@ export const routes: Routes = [
     loadChildren: () =>
       import('./features/sound-timer/sound-timer.routes').then((m) => m.SOUND_TIMER_ROUTES),
   },
+  {
+    path: 'listen',
+    title: 'listener',
+    loadComponent: () =>
+      import('./features/active-listener/active-listener').then((m) => m.ActiveListener),
+  },
   { path: '**', redirectTo: '' },
 ];

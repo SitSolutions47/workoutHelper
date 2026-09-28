@@ -87,6 +87,24 @@ export class SoundPlayer {
     return pending;
   }
 
+  /** Speaks `text` with the device's speech synthesis, in the given BCP 47 locale. */
+  speak(text: string, locale: string): void {
+    if (!this.window || !('speechSynthesis' in this.window)) {
+      return;
+    }
+    const speech = this.window.speechSynthesis;
+    const utterance = new this.window.SpeechSynthesisUtterance(text);
+    utterance.lang = locale;
+    utterance.rate = 1.1;
+    // Some Android browsers ignore `lang` unless a matching voice is set explicitly.
+    const language = locale.split('-')[0];
+    const voice = speech.getVoices().find((v) => v.lang.toLowerCase().startsWith(language));
+    if (voice) {
+      utterance.voice = voice;
+    }
+    speech.speak(utterance);
+  }
+
   private playFallback(fallback: SoundFallback): void {
     if (fallback.kind === 'tone') {
       if (this.context) {
@@ -94,19 +112,6 @@ export class SoundPlayer {
       }
       return;
     }
-    if (!this.window || !('speechSynthesis' in this.window)) {
-      return;
-    }
-    const speech = this.window.speechSynthesis;
-    const utterance = new this.window.SpeechSynthesisUtterance(fallback.text);
-    utterance.lang = fallback.locale;
-    utterance.rate = 1.1;
-    // Some Android browsers ignore `lang` unless a matching voice is set explicitly.
-    const language = fallback.locale.split('-')[0];
-    const voice = speech.getVoices().find((v) => v.lang.toLowerCase().startsWith(language));
-    if (voice) {
-      utterance.voice = voice;
-    }
-    speech.speak(utterance);
+    this.speak(fallback.text, fallback.locale);
   }
 }
