@@ -25,20 +25,26 @@ signal tones — so you react instead of anticipating.
 A timer and stopwatch you control by voice, hands-free, in German or English. Tap **Start
 listening** once, then just say what you need:
 
-| Say (German / English)                       | Does                                                         |
-| -------------------------------------------- | ------------------------------------------------------------ |
-| „Timer 3 Minuten“ / "Start timer 3 minutes"  | Counts a round down; without a length, reuses the last one   |
-| „Pause 1 Minute“ / "Break 1 minute"          | Counts a break down                                          |
-| „Stoppuhr starten“ / "Start stopwatch"       | Starts the stopwatch from zero                               |
-| „Neue Runde“ / "New round"                   | Next round: restarts the countdown, or takes a stopwatch lap |
-| „Pause“, „Stopp“ / "Pause", "Stop"           | Pauses                                                       |
-| „Weiter“ / "Continue", "Resume"              | Resumes                                                      |
-| „Stoppuhr neu starten“ / "Restart stopwatch" | Starts over; "Restart" alone restarts whatever is running    |
-| „Zeit“ / "Time"                              | Speaks the time left, or the stopwatch time                  |
-| „Zurücksetzen“ / "Reset"                     | Clears everything                                            |
+| Say (German / English)                                                          | Does                                                                       |
+| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| „Timer 3 Minuten“ / "Start timer 3 minutes"                                     | Counts a round down; without a length, reuses the last one                 |
+| „Timer 3 Minuten, 1 Minute Pause“ / "Timer 3 minutes, 1 minute break"           | Rounds and breaks take turns, endlessly, counting the rounds               |
+| „Timer 3 Minuten mit 30er Wechsel“ / "Timer 3 minutes, switch every 30 seconds" | Splits each round with a signal every 30 seconds                           |
+| „Mit 30er Wechsel“ / "Switch every 30 seconds"                                  | Adds switches to what's running (timer or stopwatch)                       |
+| „Pause 1 Minute“ / "Break 1 minute"                                             | Counts a single break down; in a timer with breaks, the next round follows |
+| „Stoppuhr starten“ / "Start stopwatch"                                          | Starts the stopwatch from zero                                             |
+| „Neue Runde“ / "New round"                                                      | Next round: restarts the countdown, or takes a stopwatch lap               |
+| „Pause“, „Stopp“ / "Pause", "Stop"                                              | Pauses                                                                     |
+| „Weiter“ / "Continue", "Resume"                                                 | Resumes                                                                    |
+| „Stoppuhr neu starten“ / "Restart stopwatch"                                    | Starts over; "Restart" alone restarts whatever is running                  |
+| „Zeit“ / "Time"                                                                 | Speaks the time left, or the stopwatch time                                |
+| „Zurücksetzen“ / "Reset"                                                        | Clears everything                                                          |
 
 - Durations are understood as digits or words: „1 Minute 30“, „eineinhalb Minuten“, "thirty
-  seconds", "1:30"
+  seconds", "1:30", „30er“ or „Dreißiger“ (seconds)
+- In one phrase, each duration gets its meaning from the word next to it: „Timer 3 Minuten“,
+  „1 Minute Pause“, „30er Wechsel“, „Wechsel alle 30 Sekunden“. Break and switches combine:
+  „Timer 3 Minuten mit 30er Wechsel und 1 Minute Pause“
 - Every command is confirmed with a sound (bell, beep); a countdown ends with the triple bell
 - Commands in both languages are always understood; the recognizer listens in the app language,
   so the other language works best for words both share ("Timer", "Stopp", "Pause")

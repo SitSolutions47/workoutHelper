@@ -1,7 +1,7 @@
 /**
  * Reads durations from speech transcripts in German and English, e.g. "3 Minuten", "1 minute 30",
- * "eineinhalb Minuten", "thirty seconds" or "1:30". Recognizers write numbers as digits or as words
- * depending on the engine and the number, so both are understood.
+ * "eineinhalb Minuten", "thirty seconds", "1:30" or "30er". Recognizers write numbers as digits or
+ * as words depending on the engine and the number, so both are understood.
  */
 
 /** Seconds per unit. */
@@ -13,7 +13,7 @@ const UNITS: ReadonlyMap<string, number> = new Map([
   ...['h', 'std', 'hour', 'hours', 'stunde', 'stunden'].map((word) => [word, 3600] as const),
 ]);
 
-/** Articles count as 1 ("eine Minute", "a minute"), but only right before a unit. */
+/** Articles count as 1 ("eine Minute", "every minute"), but only right before a unit. */
 const ARTICLES: ReadonlySet<string> = new Set([
   'a',
   'an',
@@ -23,6 +23,11 @@ const ARTICLES: ReadonlySet<string> = new Set([
   'einer',
   'eines',
   'einem',
+  'jede',
+  'jeder',
+  'jedes',
+  'every',
+  'each',
 ]);
 
 const ONES: ReadonlyMap<string, number> = new Map([
@@ -84,6 +89,12 @@ const HALVES: ReadonlyMap<string, number> = new Map([
 
 const AND: ReadonlySet<string> = new Set(['and', 'und']);
 
+/** The "-er" ending makes a number mean seconds: "30er Wechsel", "Dreißiger". */
+const SECONDS_ENDING = 'er';
+
+/** Words German glues onto a duration: "Minutenpause", "Dreißigerwechsel". */
+const COMPOUND_ENDINGS = ['wechsel', 'pausen', 'pause', 'runden', 'runde'];
+
 const DECIMAL = /^\d+(\.\d+)?$/;
 const CLOCK_TIME = /^(\d+):(\d{2})$/;
 
@@ -99,27 +110,62 @@ export function tokenize(transcript: string): string[] {
     .replace(/(\d)(?=\p{L})/gu, '$1 ')
     .replace(/[^\p{L}\p{N}.:]+|(?<!\d)[.:]|[.:](?!\d)/gu, ' ')
     .split(' ')
-    .filter((token) => token !== '');
+    .filter((token) => token !== '')
+    .flatMap(splitCompound);
 }
 
-/** The total duration in whole seconds, or `undefined` if the words contain none. */
-export function parseSpokenDuration(tokens: readonly string[]): number | undefined {
-  let total = 0;
-  /** Unit of the last amount and where it ended, so "2 Minuten 30" reads as 2:30. */
-  let previous: { unit: number; end: number } | undefined;
+/** A duration found in a phrase, with its position among the tokens. */
+export interface SpokenDuration {
+  /** Whole seconds, at least 1. */
+  readonly seconds: number;
+  /** Index of the first token. */
+  readonly start: number;
+  /** Index of the first token after the duration. */
+  readonly end: number;
+}
+
+/**
+ * Every duration in the words, in order. Amounts in falling units make up one duration
+ * ("2 Minuten 30 Sekunden", "2 Minuten 30"); anything else starts the next one, so
+ * "3 Minuten 1 Minute Pause" holds two.
+ */
+export function findSpokenDurations(tokens: readonly string[]): SpokenDuration[] {
+  const durations: SpokenDuration[] = [];
+  /** The duration being read, with the unit of its last amount. */
+  let current: { seconds: number; start: number; end: number; unit: number } | undefined;
+  const add = (seconds: number, start: number, end: number) => {
+    const rounded = Math.round(seconds);
+    if (rounded > 0) {
+      durations.push({ seconds: rounded, start, end });
+    }
+  };
+  const close = () => {
+    if (current) {
+      add(current.seconds, current.start, current.end);
+      current = undefined;
+    }
+  };
 
   for (let i = 0; i < tokens.length;) {
     const clock = CLOCK_TIME.exec(tokens[i]);
     if (clock) {
-      total += Number(clock[1]) * 60 + Number(clock[2]);
-      i += UNITS.get(tokens[i + 1]) === 60 ? 2 : 1;
-      previous = undefined;
+      close();
+      const end = i + (UNITS.get(tokens[i + 1]) === 60 ? 2 : 1);
+      add(Number(clock[1]) * 60 + Number(clock[2]), i, end);
+      i = end;
       continue;
     }
 
     const number = readNumber(tokens, i);
     if (!number) {
       i++;
+      continue;
+    }
+    // "30er" stands on its own, never as part of a longer duration.
+    if (number.seconds) {
+      close();
+      add(number.value, i, number.end);
+      i = number.end;
       continue;
     }
     const unit = UNITS.get(tokens[number.end]);
@@ -130,22 +176,37 @@ export function parseSpokenDuration(tokens: readonly string[]): number | undefin
         amount += 0.5;
         end += 3;
       }
-      total += amount * unit;
-      previous = { unit, end };
+      if (current && unit < current.unit && followsDirectly(tokens, current.end, i)) {
+        current.seconds += amount * unit;
+        current.end = end;
+        current.unit = unit;
+      } else {
+        close();
+        current = { seconds: amount * unit, start: i, end, unit };
+      }
       i = end;
       continue;
     }
-    if (previous && previous.unit > 1 && followsDirectly(tokens, previous.end, i)) {
+    // A bare number after a larger unit counts in the next smaller one: "2 Minuten 30".
+    if (current && current.unit > 1 && followsDirectly(tokens, current.end, i)) {
       if (!number.article && number.value < 60) {
-        total += number.value * (previous.unit / 60);
+        current.seconds += number.value * (current.unit / 60);
+        current.end = number.end;
       }
-      previous = undefined;
+      close();
     }
     i = number.end;
   }
+  close();
+  return durations;
+}
 
-  const seconds = Math.round(total);
-  return seconds > 0 ? seconds : undefined;
+/** All durations in the words added up, or `undefined` if there are none. */
+export function parseSpokenDuration(tokens: readonly string[]): number | undefined {
+  const durations = findSpokenDurations(tokens);
+  return durations.length > 0
+    ? durations.reduce((total, duration) => total + duration.seconds, 0)
+    : undefined;
 }
 
 interface SpokenNumber {
@@ -153,13 +214,22 @@ interface SpokenNumber {
   /** Index of the first token after the number. */
   readonly end: number;
   readonly article: boolean;
+  /** Whether the number itself says it means seconds: "30er", "Dreißiger". */
+  readonly seconds: boolean;
 }
 
 function readNumber(tokens: readonly string[], start: number): SpokenNumber | undefined {
   const token = tokens[start];
   let value = DECIMAL.test(token) ? Number(token) : wordValue(token);
   if (value === undefined) {
-    return undefined;
+    const seconds = secondsWordValue(token);
+    return seconds === undefined
+      ? undefined
+      : { value: seconds, end: start + 1, article: false, seconds: true };
+  }
+  // "30er", which the tokenizer splits into "30 er"
+  if (tokens[start + 1] === SECONDS_ENDING && !ARTICLES.has(token)) {
+    return { value, end: start + 2, article: false, seconds: true };
   }
   let end = start + 1;
   const ones = ONES.get(tokens[end]);
@@ -174,9 +244,9 @@ function readNumber(tokens: readonly string[], start: number): SpokenNumber | un
   }
   // "one and a half minutes"
   if (isAndAHalf(tokens, end)) {
-    return { value: value + 0.5, end: end + 3, article: false };
+    return { value: value + 0.5, end: end + 3, article: false, seconds: false };
   }
-  return { value, end, article: ARTICLES.has(token) };
+  return { value, end, article: ARTICLES.has(token), seconds: false };
 }
 
 function wordValue(word: string): number | undefined {
@@ -199,6 +269,31 @@ function wordValue(word: string): number | undefined {
     }
   }
   return undefined;
+}
+
+/** "dreissiger" = 30, "zehner" = 10. */
+function secondsWordValue(word: string): number | undefined {
+  return word.endsWith(SECONDS_ENDING)
+    ? wordValue(word.slice(0, -SECONDS_ENDING.length))
+    : undefined;
+}
+
+/** Splits "minutenpause" into "minuten pause", but leaves words like "trinkpause" alone. */
+function splitCompound(token: string): string[] {
+  for (const ending of COMPOUND_ENDINGS) {
+    const prefix = token.slice(0, -ending.length);
+    if (
+      token.endsWith(ending) &&
+      prefix !== '' &&
+      (UNITS.has(prefix) ||
+        prefix === SECONDS_ENDING ||
+        wordValue(prefix) !== undefined ||
+        secondsWordValue(prefix) !== undefined)
+    ) {
+      return [prefix, ending];
+    }
+  }
+  return [token];
 }
 
 /** "and a half", as in "one and a half minutes" or "a minute and a half". */

@@ -2,16 +2,25 @@
 
 <main class="page">
   <section class="card clock-card clock-card--{{ tone() }}" aria-labelledby="listener-clock-label">
+    @for (index of switchFlash(); track index) {
+      <div class="switch-flash" aria-hidden="true"></div>
+    }
     <h2 id="listener-clock-label" class="clock-label">{{ label() }}</h2>
     <div class="clock" role="timer" aria-labelledby="listener-clock-label">{{ clockText() }}</div>
     @if (progressTransform(); as transform) {
       <div class="progress" aria-hidden="true">
         <div class="progress-fill" [style.transform]="transform"></div>
+        @for (mark of switchMarks(); track $index) {
+          <span class="progress-mark" [style.left.%]="mark"></span>
+        }
       </div>
     }
     <p class="clock-detail">{{ detail() }}</p>
+    @if (programSummary(); as summary) {
+      <p class="clock-program">{{ summary }}</p>
+    }
   </section>
-  <p class="visually-hidden" aria-live="polite">{{ endAnnouncement() }}</p>
+  <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
 
   @if (clock.status() !== 'idle') {
     <div class="controls">

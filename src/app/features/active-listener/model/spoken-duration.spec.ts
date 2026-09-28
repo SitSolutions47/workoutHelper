@@ -1,6 +1,8 @@
-import { parseSpokenDuration, tokenize } from './spoken-duration';
+import { findSpokenDurations, parseSpokenDuration, tokenize } from './spoken-duration';
 
 const seconds = (transcript: string) => parseSpokenDuration(tokenize(transcript));
+const durations = (transcript: string) =>
+  findSpokenDurations(tokenize(transcript)).map((duration) => duration.seconds);
 
 describe('tokenize', () => {
   it('lowercases, drops punctuation and keeps decimals and clock times', () => {
@@ -19,6 +21,50 @@ describe('tokenize', () => {
 
   it('writes ß as ss', () => {
     expect(tokenize('Dreißig')).toEqual(['dreissig']);
+  });
+
+  it('splits durations off the words German glues them to', () => {
+    expect(tokenize('Minutenpause Dreißigerwechsel 30erWechsel')).toEqual([
+      'minuten',
+      'pause',
+      'dreissiger',
+      'wechsel',
+      '30',
+      'er',
+      'wechsel',
+    ]);
+  });
+
+  it('leaves other compounds alone', () => {
+    expect(tokenize('Trinkpause Seitenwechsel')).toEqual(['trinkpause', 'seitenwechsel']);
+  });
+});
+
+describe('findSpokenDurations', () => {
+  it('keeps durations apart unless their units fall', () => {
+    expect(durations('3 Minuten 1 Minute Pause')).toEqual([180, 60]);
+    expect(durations('Timer 3 Minuten mit 30 Sekunden Wechsel')).toEqual([180, 30]);
+    expect(durations('2 Minuten 30 Sekunden')).toEqual([150]);
+    expect(durations('1 Minute und 30 Sekunden')).toEqual([90]);
+    expect(durations('2 Minuten 30, 1 Minute')).toEqual([150, 60]);
+  });
+
+  it('reads numbers ending in -er as seconds that stand on their own', () => {
+    expect(durations('3 Minuten 30er Wechsel')).toEqual([180, 30]);
+    expect(durations('30-er')).toEqual([30]);
+    expect(durations('Dreißiger, Zehner, Fünfundvierziger')).toEqual([30, 10, 45]);
+  });
+
+  it('reads "every minute" as one minute', () => {
+    expect(durations('Wechsel jede Minute')).toEqual([60]);
+    expect(durations('switch every minute')).toEqual([60]);
+  });
+
+  it('tells where each duration is', () => {
+    expect(findSpokenDurations(tokenize('Timer 3 Minuten, 1 Minute Pause'))).toEqual([
+      { seconds: 180, start: 1, end: 3 },
+      { seconds: 60, start: 3, end: 5 },
+    ]);
   });
 });
 

@@ -166,7 +166,10 @@ export const en: Translations = {
     rest: 'Break',
     stopwatch: 'Stopwatch',
     withRound: (label: string, round: number) => `${label} · Round ${round}`,
-    of: (time: string) => `of ${time}`,
+    programRound: (time: string) => `Round ${time}`,
+    programRest: (time: string) => `Break ${time}`,
+    programSwitch: (time: string) => `Switch every ${time}`,
+    upNext: (round: number) => `Up next: round ${round}`,
     total: (time: string) => `Total ${time}`,
     paused: 'Paused',
     timeUp: 'Time’s up!',
@@ -175,7 +178,10 @@ export const en: Translations = {
     notUnderstood: 'Not understood.',
     feedback: {
       timer: (duration: string) => `Timer: ${duration}`,
+      withRest: (duration: string) => `break ${duration}`,
+      withSwitch: (duration: string) => `switch every ${duration}`,
       rest: (duration: string) => `Break: ${duration}`,
+      switch: (duration: string) => `Switch every ${duration}`,
       stopwatch: 'Stopwatch running',
       restart: 'Restarted',
       paused: 'Paused',
@@ -193,6 +199,11 @@ export const en: Translations = {
     commandsHeading: 'Voice commands',
     commands: [
       { say: '“Start timer 3 minutes”', does: 'Count down a round' },
+      { say: '“Timer 3 minutes, 1 minute break”', does: 'Rounds and breaks, repeating endlessly' },
+      {
+        say: '“Timer 3 minutes, switch every 30 seconds”',
+        does: 'A signal every 30 seconds within the round',
+      },
       { say: '“Break 1 minute”', does: 'Count down a break' },
       { say: '“Start stopwatch”', does: 'Stopwatch from zero' },
       {

@@ -114,6 +114,29 @@ describe('ActiveListener', () => {
     expect(text('.feedback-message')).toBe('Timer: 3 Minuten');
   });
 
+  it('repeats a timer with breaks and switches as understood', async () => {
+    await create();
+    await startListening();
+    await hear('Timer 3 Minuten, 1 Minute Pause, mit 30er Wechsel');
+
+    expect(text('.feedback-message')).toBe(
+      'Timer: 3 Minuten, Pause 1 Minute, Wechsel alle 30 Sekunden',
+    );
+    expect(text('.clock-program')).toBe('Runde 3:00 · Pause 1:00 · Wechsel alle 0:30');
+    expect(text('.clock-detail')).toBe('Intervall 1 von 6 · Wechsel in 0:30');
+    expect(element.querySelectorAll('.progress-mark').length).toBe(5);
+  });
+
+  it('adds switches to the running timer', async () => {
+    await create();
+    await startListening();
+    await hear('Timer 2 Minuten');
+    await hear('mit 30er Wechsel');
+
+    expect(text('.feedback-message')).toBe('Wechsel alle 30 Sekunden');
+    expect(text('.clock-program')).toBe('Runde 2:00 · Wechsel alle 0:30');
+  });
+
   it('uses the first alternative that reads as a command', async () => {
     await create();
     await startListening();

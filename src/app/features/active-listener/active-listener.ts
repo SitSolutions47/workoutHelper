@@ -69,32 +69,86 @@ export class ActiveListener {
   );
 
   protected readonly detail = computed(() => {
-    const t = this.t().listener;
+    const t = this.t();
     const clock = this.clock;
     switch (clock.status()) {
       case 'idle':
-        return t.idleHint;
+        return t.listener.idleHint;
       case 'finished':
-        return clock.phase() === 'work' ? t.timeUp : t.restOver;
+        return clock.phase() === 'work' ? t.listener.timeUp : t.listener.restOver;
       case 'paused':
-        return t.paused;
+        return t.listener.paused;
     }
-    if (clock.mode() === 'timer') {
-      return t.of(formatClock(clock.duration()));
+    if (clock.phase() === 'rest') {
+      return clock.cycling() ? t.listener.upNext(clock.round() + 1) : '';
     }
-    return clock.laps().length > 0 ? t.total(formatClock(Math.floor(clock.total()))) : '';
+    const section = clock.section();
+    const untilSwitch = section?.untilSwitch;
+    return [
+      section?.count !== undefined ? t.run.intervalOf(section.index, section.count) : '',
+      untilSwitch !== undefined
+        ? t.run.nextSwitch(formatClock(Math.ceil(untilSwitch - 0.001)))
+        : '',
+      clock.mode() === 'stopwatch' && clock.laps().length > 0
+        ? t.listener.total(formatClock(Math.floor(clock.total())))
+        : '',
+    ]
+      .filter((part) => part !== '')
+      .join(' · ');
   });
 
-  /** Announces the end of a countdown, which, unlike commands, happens without user action. */
-  protected readonly endAnnouncement = computed(() =>
-    this.clock.status() === 'finished' ? this.detail() : '',
-  );
+  /** The timer as understood, e.g. "Runde 3:00 · Pause 1:00 · Wechsel alle 0:30". */
+  protected readonly programSummary = computed(() => {
+    const clock = this.clock;
+    const program = clock.program();
+    if (clock.mode() !== 'timer' || !program || (clock.phase() === 'rest' && !clock.cycling())) {
+      return '';
+    }
+    const t = this.t().listener;
+    return [
+      t.programRound(formatClock(program.workSeconds)),
+      program.restSeconds > 0 ? t.programRest(formatClock(program.restSeconds)) : '',
+      program.switchSeconds > 0 ? t.programSwitch(formatClock(program.switchSeconds)) : '',
+    ]
+      .filter((part) => part !== '')
+      .join(' · ');
+  });
+
+  /**
+   * Announces what happens without a command: the end of a countdown, and each round and break of
+   * a timer that goes on by itself.
+   */
+  protected readonly announcement = computed(() => {
+    if (this.clock.status() === 'finished') {
+      return this.detail();
+    }
+    return this.clock.cycling() ? this.label() : '';
+  });
 
   protected readonly progressTransform = computed(() => {
     const duration = this.clock.duration();
     return this.clock.mode() === 'timer' && duration > 0
       ? `scaleX(${Math.min(1, this.clock.elapsed() / duration)})`
       : undefined;
+  });
+
+  /** Positions of the switches on the progress bar, in percent. */
+  protected readonly switchMarks = computed(() => {
+    const every = this.clock.switchSeconds();
+    const duration = this.clock.duration();
+    if (this.clock.mode() !== 'timer' || this.clock.phase() !== 'work' || every <= 0) {
+      return [];
+    }
+    return Array.from(
+      { length: Math.ceil(duration / every) - 1 },
+      (_, i) => (((i + 1) * every) / duration) * 100,
+    );
+  });
+
+  /** Changes with every switch, to replay the flash that marks it. */
+  protected readonly switchFlash = computed(() => {
+    const section = this.clock.section();
+    return section && section.index > 1 ? [section.index] : [];
   });
 
   protected readonly laps = computed(() =>
@@ -171,16 +225,26 @@ export class ActiveListener {
     const duration = this.t().units.duration;
     const clock = this.clock;
     switch (command.kind) {
-      case 'timer':
-        return clock.startTimer(command.seconds)
-          ? t.timer(duration(clock.duration()))
-          : t.needsDuration;
+      case 'timer': {
+        const started = clock.startTimer({
+          workSeconds: command.seconds,
+          restSeconds: command.restSeconds,
+          switchSeconds: command.switchSeconds,
+        });
+        return started ? this.describeTimer() : t.needsDuration;
+      }
       case 'rest':
         clock.startRest(command.seconds);
         return t.rest(duration(command.seconds));
-      case 'stopwatch':
-        clock.startStopwatch();
-        return t.stopwatch;
+      case 'stopwatch': {
+        clock.startStopwatch(command.switchSeconds);
+        const every = clock.switchSeconds();
+        return every > 0 ? `${t.stopwatch}, ${t.withSwitch(duration(every))}` : t.stopwatch;
+      }
+      case 'switch':
+        return clock.setSwitch(command.seconds)
+          ? t.switch(duration(command.seconds))
+          : t.nothingRunning;
       case 'restart':
         if (clock.restart(command.target)) {
           return t.restart;
@@ -205,6 +269,23 @@ export class ActiveListener {
       case 'time':
         return this.announceTime();
     }
+  }
+
+  /** Repeats the started timer as understood, e.g. "Timer: 3 Minuten, Pause 1 Minute". */
+  private describeTimer(): string {
+    const program = this.clock.program();
+    if (!program) {
+      return '';
+    }
+    const t = this.t().listener.feedback;
+    const duration = this.t().units.duration;
+    return [
+      t.timer(duration(program.workSeconds)),
+      program.restSeconds > 0 ? t.withRest(duration(program.restSeconds)) : '',
+      program.switchSeconds > 0 ? t.withSwitch(duration(program.switchSeconds)) : '',
+    ]
+      .filter((part) => part !== '')
+      .join(', ');
   }
 
   /** Speaks what's left of a countdown, or the stopwatch's round time. */

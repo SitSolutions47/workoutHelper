@@ -1,13 +1,23 @@
-import { parseSpokenDuration, tokenize } from './spoken-duration';
+import { SpokenDuration, findSpokenDurations, tokenize } from './spoken-duration';
 
 export type ClockMode = 'timer' | 'stopwatch';
 
 export type VoiceCommand =
-  /** Counts a round down; without a length, the last round's length is reused. */
-  | { readonly kind: 'timer'; readonly seconds: number | undefined }
-  /** Counts a break down. */
+  /**
+   * Counts a round down; without a length, the last timer is reused. With a break, rounds and
+   * breaks alternate endlessly; with a switch length, a signal splits each round into sections.
+   */
+  | {
+      readonly kind: 'timer';
+      readonly seconds: number | undefined;
+      readonly restSeconds?: number;
+      readonly switchSeconds?: number;
+    }
+  /** Counts a single break down. */
   | { readonly kind: 'rest'; readonly seconds: number }
-  | { readonly kind: 'stopwatch' }
+  | { readonly kind: 'stopwatch'; readonly switchSeconds?: number }
+  /** Adds switch signals to what's running, or changes their spacing. */
+  | { readonly kind: 'switch'; readonly seconds: number }
   /** Starts over; without a target, whatever is on the clock. */
   | { readonly kind: 'restart'; readonly target: ClockMode | undefined }
   | { readonly kind: 'pause' }
@@ -18,7 +28,17 @@ export type VoiceCommand =
   | { readonly kind: 'time' };
 
 type Keyword =
-  ClockMode | 'reset' | 'restart' | 'pause' | 'break' | 'round' | 'resume' | 'start' | 'time';
+  | ClockMode
+  | 'reset'
+  | 'restart'
+  | 'pause'
+  | 'break'
+  | 'round'
+  | 'work'
+  | 'switch'
+  | 'resume'
+  | 'start'
+  | 'time';
 
 /**
  * German and English wording per keyword, in normalized spelling (see `tokenize`). Both languages
@@ -27,7 +47,14 @@ type Keyword =
  */
 const KEYWORD_PHRASES: Readonly<Record<Keyword, readonly string[]>> = {
   stopwatch: ['stopwatch', 'stop watch', 'stoppuhr', 'stopp uhr', 'stop uhr', 'stopuhr'],
-  timer: ['timer', 'countdown', 'count down'],
+  timer: [
+    'timer',
+    'countdown',
+    'count down',
+    'intervalltimer',
+    'intervall timer',
+    'interval timer',
+  ],
   reset: [
     'reset',
     'zurücksetzen',
@@ -71,9 +98,33 @@ const KEYWORD_PHRASES: Readonly<Record<Keyword, readonly string[]>> = {
     'timeout',
     'time out',
   ],
-  // Pauses the clock; with a length, starts a break ("Pause 1 Minute").
+  // Pauses the clock; with a length, it's a break ("Pause 1 Minute").
   break: ['pause', 'break', 'rest', 'erholung', 'pausentimer'],
   round: ['round', 'runde', 'lap'],
+  // Names the round length: "3 Minuten Runden", "3 minutes work".
+  work: [
+    'runden',
+    'rounds',
+    'arbeit',
+    'work',
+    'belastung',
+    'intervall',
+    'intervalle',
+    'interval',
+    'intervals',
+  ],
+  // Names the section length within a round: "30er Wechsel", "switch every 30 seconds".
+  switch: [
+    'wechsel',
+    'wechseln',
+    'seitenwechsel',
+    'switch',
+    'switches',
+    'change',
+    'changes',
+    'abschnitt',
+    'abschnitte',
+  ],
   resume: [
     'resume',
     'continue',
@@ -95,9 +146,55 @@ const KEYWORD_PHRASES: Readonly<Record<Keyword, readonly string[]>> = {
   time: ['time', 'zeit', 'restzeit', 'wie lange', 'how long', 'status'],
 };
 
+type DurationRole = 'work' | 'rest' | 'switch';
+
+/** Keywords that say what a duration next to them is for. */
+const DURATION_ROLES: Partial<Record<Keyword, DurationRole>> = {
+  timer: 'work',
+  round: 'work',
+  work: 'work',
+  break: 'rest',
+  switch: 'switch',
+};
+
+/**
+ * Words that may stand between a keyword and its duration: "Pause von 1 Minute". Not "mit" or
+ * "und", which start the next part: in "Timer mit 30er Wechsel", the 30 belongs to the switch.
+ */
+const FILLERS: ReadonlySet<string> = new Set([
+  'von',
+  'of',
+  'je',
+  'alle',
+  'jede',
+  'jeder',
+  'every',
+  'each',
+  'für',
+  'for',
+  'auf',
+  'at',
+  'à',
+  'zu',
+  'der',
+  'die',
+  'das',
+  'den',
+  'dem',
+  'the',
+]);
+
 interface Phrase {
   readonly words: readonly string[];
   readonly keyword: Keyword;
+}
+
+interface KeywordMatch {
+  readonly keyword: Keyword;
+  /** Index of the first token. */
+  readonly start: number;
+  /** Index of the first token after the phrase. */
+  readonly end: number;
 }
 
 /** Phrases by first word, longest first. */
@@ -116,15 +213,17 @@ const PHRASES_BY_FIRST_WORD: ReadonlyMap<string, readonly Phrase[]> = (() => {
 })();
 
 /**
- * Reads a command from one recognized phrase, e.g. "Timer 3 Minuten", "start stopwatch",
- * "neue Runde" or "pause". Returns `undefined` for anything else, so conversation, and the app's
- * own spoken time, is ignored.
+ * Reads a command from one recognized phrase, e.g. "Timer 3 Minuten", "Timer 3 Minuten, 1 Minute
+ * Pause, mit 30er Wechsel", "start stopwatch", "neue Runde" or "pause". Returns `undefined` for
+ * anything else, so conversation, and the app's own spoken time, is ignored.
  */
 export function parseVoiceCommand(transcript: string): VoiceCommand | undefined {
   const tokens = tokenize(transcript);
-  const keywords = findKeywords(tokens);
-  const has = (keyword: Keyword) => keywords.has(keyword);
-  const seconds = parseSpokenDuration(tokens);
+  const matches = findKeywords(tokens);
+  const has = (keyword: Keyword) => matches.some((match) => match.keyword === keyword);
+  const lengths = assignRoles(tokens, findSpokenDurations(tokens), matches);
+  const { work, rest } = lengths;
+  const switchSeconds = lengths.switch;
   const target: ClockMode | undefined = has('stopwatch')
     ? 'stopwatch'
     : has('timer')
@@ -135,17 +234,36 @@ export function parseVoiceCommand(transcript: string): VoiceCommand | undefined 
     return { kind: 'reset' };
   }
   if (has('restart')) {
-    return seconds !== undefined && target !== 'stopwatch'
-      ? { kind: 'timer', seconds }
+    return work !== undefined && target !== 'stopwatch'
+      ? { kind: 'timer', seconds: work, restSeconds: rest, switchSeconds }
       : { kind: 'restart', target };
   }
-  if (seconds !== undefined && !has('pause')) {
-    if (has('break')) {
-      return { kind: 'rest', seconds };
-    }
-    // A length alone is not enough: the app's own spoken time must not start a timer.
-    if (target === 'timer' || has('start')) {
-      return { kind: 'timer', seconds };
+  if (!has('pause')) {
+    if (target === 'stopwatch') {
+      if (switchSeconds !== undefined) {
+        return { kind: 'stopwatch', switchSeconds };
+      }
+    } else if (work !== undefined) {
+      // A length alone is not enough: the app's own spoken time must not start a timer.
+      const intended =
+        target === 'timer' ||
+        has('start') ||
+        has('work') ||
+        has('round') ||
+        rest !== undefined ||
+        switchSeconds !== undefined;
+      if (intended) {
+        return { kind: 'timer', seconds: work, restSeconds: rest, switchSeconds };
+      }
+    } else if (target === 'timer' && (rest !== undefined || switchSeconds !== undefined)) {
+      // "Timer mit 30er Wechsel": the last round length, with these changes
+      return { kind: 'timer', seconds: undefined, restSeconds: rest, switchSeconds };
+    } else if (rest !== undefined) {
+      return { kind: 'rest', seconds: rest };
+    } else if (switchSeconds !== undefined) {
+      return has('start')
+        ? { kind: 'timer', seconds: undefined, switchSeconds }
+        : { kind: 'switch', seconds: switchSeconds };
     }
   }
   if (has('pause') || has('break')) {
@@ -175,18 +293,55 @@ export function parseVoiceCommand(transcript: string): VoiceCommand | undefined 
   return undefined;
 }
 
-function findKeywords(tokens: readonly string[]): Set<Keyword> {
-  const found = new Set<Keyword>();
+function findKeywords(tokens: readonly string[]): KeywordMatch[] {
+  const matches: KeywordMatch[] = [];
   for (let i = 0; i < tokens.length;) {
     const phrase = PHRASES_BY_FIRST_WORD.get(tokens[i])?.find((candidate) =>
       candidate.words.every((word, offset) => tokens[i + offset] === word),
     );
     if (phrase) {
-      found.add(phrase.keyword);
+      matches.push({ keyword: phrase.keyword, start: i, end: i + phrase.words.length });
       i += phrase.words.length;
     } else {
       i++;
     }
   }
-  return found;
+  return matches;
+}
+
+/**
+ * Gives each duration a role from a keyword right before it ("Timer 3 Minuten", "Pause 1 Minute",
+ * "Wechsel alle 30 Sekunden"), or else right after it ("1 Minute Pause", "30er Wechsel"). Each
+ * keyword serves one duration, and each role takes the first duration offered. A duration without
+ * a keyword is the round length.
+ */
+function assignRoles(
+  tokens: readonly string[],
+  durations: readonly SpokenDuration[],
+  matches: readonly KeywordMatch[],
+): Partial<Record<DurationRole, number>> {
+  const lengths: Partial<Record<DurationRole, number>> = {};
+  const used = new Set<KeywordMatch>();
+  const freeRole = (match: KeywordMatch | undefined) => {
+    const role = match && !used.has(match) ? DURATION_ROLES[match.keyword] : undefined;
+    return role !== undefined && lengths[role] === undefined ? role : undefined;
+  };
+
+  for (const duration of durations) {
+    let before = duration.start - 1;
+    while (before >= 0 && FILLERS.has(tokens[before])) {
+      before--;
+    }
+    const preceding = matches.find((match) => match.end === before + 1);
+    const following = matches.find((match) => match.start === duration.end);
+    const match = [preceding, following].find((candidate) => freeRole(candidate) !== undefined);
+    const role = match ? freeRole(match) : lengths.work === undefined ? 'work' : undefined;
+    if (match) {
+      used.add(match);
+    }
+    if (role) {
+      lengths[role] = duration.seconds;
+    }
+  }
+  return lengths;
 }

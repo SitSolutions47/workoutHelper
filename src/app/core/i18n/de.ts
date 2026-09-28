@@ -166,7 +166,10 @@ export const de = {
     rest: 'Pause',
     stopwatch: 'Stoppuhr',
     withRound: (label: string, round: number) => `${label} · Runde ${round}`,
-    of: (time: string) => `von ${time}`,
+    programRound: (time: string) => `Runde ${time}`,
+    programRest: (time: string) => `Pause ${time}`,
+    programSwitch: (time: string) => `Wechsel alle ${time}`,
+    upNext: (round: number) => `Gleich: Runde ${round}`,
     total: (time: string) => `Gesamt ${time}`,
     paused: 'Angehalten',
     timeUp: 'Zeit um!',
@@ -175,7 +178,10 @@ export const de = {
     notUnderstood: 'Nicht verstanden.',
     feedback: {
       timer: (duration: string) => `Timer: ${duration}`,
+      withRest: (duration: string) => `Pause ${duration}`,
+      withSwitch: (duration: string) => `Wechsel alle ${duration}`,
       rest: (duration: string) => `Pause: ${duration}`,
+      switch: (duration: string) => `Wechsel alle ${duration}`,
       stopwatch: 'Stoppuhr läuft',
       restart: 'Neu gestartet',
       paused: 'Angehalten',
@@ -193,7 +199,9 @@ export const de = {
     commandsHeading: 'Sprachbefehle',
     commands: [
       { say: '„Timer 3 Minuten“', does: 'Countdown für eine Runde' },
-      { say: '„Pause 1 Minute“', does: 'Countdown für die Pause' },
+      { say: '„Timer 3 Minuten, 1 Minute Pause“', does: 'Runden und Pausen im Wechsel, endlos' },
+      { say: '„Timer 3 Minuten mit 30er Wechsel“', does: 'Signal alle 30 Sekunden in der Runde' },
+      { say: '„Pause 1 Minute“', does: 'Countdown für eine Pause' },
       { say: '„Stoppuhr starten“', does: 'Stoppuhr ab null' },
       {
         say: '„Neue Runde“',

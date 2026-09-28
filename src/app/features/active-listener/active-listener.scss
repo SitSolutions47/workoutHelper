@@ -7,9 +7,11 @@
   --tone-fg: var(--color-text);
 
   display: flex;
+  position: relative;
   flex-direction: column;
   align-items: center;
   gap: 0.5rem;
+  overflow: hidden;
   padding: 1.25rem 1rem;
   background: var(--tone-bg);
   color: var(--tone-fg);
@@ -47,6 +49,7 @@
 }
 
 .progress {
+  position: relative;
   width: 100%;
   height: 0.5rem;
   overflow: hidden;
@@ -60,10 +63,40 @@
   transform-origin: left;
 }
 
+// Gaps in the bar where one section of the round ends and the next begins.
+.progress-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1.5px;
+  background: var(--tone-bg);
+}
+
 .clock-detail {
   min-height: 1.45em;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+.clock-program {
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.switch-flash {
+  position: absolute;
+  inset: 0;
+  background: var(--tone-fg);
+  opacity: 0;
+  pointer-events: none;
+  animation: switch-flash 600ms ease-out;
+}
+
+@keyframes switch-flash {
+  from {
+    opacity: 0.35;
+  }
 }
 
 .controls {
