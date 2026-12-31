@@ -67,6 +67,15 @@ export const de = {
       light: 'Hell',
       dark: 'Dunkel',
     },
+    update: 'App-Version',
+    updateButton: 'Nach Update suchen',
+    updateStatus: {
+      idle: '',
+      checking: 'Suche nach Update …',
+      updating: 'Update wird geladen …',
+      current: 'Du hast die neueste Version.',
+      failed: 'Die Suche hat nicht geklappt. Prüfe deine Internetverbindung.',
+    },
     accent: 'Farbschema',
     accentOptions: {
       red: 'Boxring',

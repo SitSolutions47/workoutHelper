@@ -4,6 +4,7 @@ import { VOLUME_LIMITS, Volume } from '../../core/audio/volume';
 import { I18n } from '../../core/i18n/i18n';
 import { LANGUAGES, LANGUAGE_NAMES } from '../../core/i18n/language';
 import { THEME_ACCENTS, THEME_PREFERENCES, Theme } from '../../core/theme/theme';
+import { AppUpdate } from '../../core/update/app-update';
 import { PageHeader } from '../../shared/page-header/page-header';
 import { Stepper } from '../../shared/stepper/stepper';
 import { Icon } from '../../shared/icon/icon';
@@ -37,7 +38,7 @@ import {
         <p class="hint">{{ t().settings.languageHint }}</p>
       </fieldset>
 
-      <section class="card volume" aria-labelledby="volume-heading">
+      <section class="card stack" aria-labelledby="volume-heading">
         <h2 id="volume-heading" class="section-heading">{{ t().settings.volume }}</h2>
         <app-stepper
           [label]="t().settings.volumeLabel"
@@ -96,6 +97,15 @@ import {
           }
         </div>
       </fieldset>
+
+      <section class="card stack" aria-labelledby="update-heading">
+        <h2 id="update-heading" class="section-heading">{{ t().settings.update }}</h2>
+        <button type="button" class="button button--secondary" (click)="appUpdate.update()">
+          <app-icon name="replay" />
+          {{ t().settings.updateButton }}
+        </button>
+        <p class="hint" role="status">{{ t().settings.updateStatus[appUpdate.status()] }}</p>
+      </section>
     </main>
   `,
   styles: `
@@ -130,13 +140,18 @@ import {
     .hint {
       margin-top: 0.5rem;
     }
-    .volume {
+    .stack {
       display: flex;
       flex-direction: column;
       gap: 0.75rem;
     }
-    .volume .hint {
+    .stack .hint {
       margin-top: 0;
+
+      &:empty {
+        // Kept in the accessibility tree, so the first status is announced.
+        margin-top: -0.75rem;
+      }
     }
     .accents {
       display: grid;
@@ -187,6 +202,7 @@ export class Settings {
   protected readonly i18n = inject(I18n);
   protected readonly theme = inject(Theme);
   protected readonly volume = inject(Volume);
+  protected readonly appUpdate = inject(AppUpdate);
   private readonly player = inject(SoundPlayer);
   protected readonly t = this.i18n.t;
   protected readonly volumeLimits = VOLUME_LIMITS;

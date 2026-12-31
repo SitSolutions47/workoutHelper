@@ -68,6 +68,15 @@ export const en: Translations = {
       light: 'Light',
       dark: 'Dark',
     },
+    update: 'App version',
+    updateButton: 'Check for updates',
+    updateStatus: {
+      idle: '',
+      checking: 'Checking for updates …',
+      updating: 'Loading the update …',
+      current: 'You have the latest version.',
+      failed: 'The check failed. Make sure you are online.',
+    },
     accent: 'Color scheme',
     accentOptions: {
       red: 'Ring red',
