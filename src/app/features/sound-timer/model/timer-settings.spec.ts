@@ -150,7 +150,7 @@ describe('parseTimerSettings', () => {
     const parsed = parseTimerSettings({
       ...DEFAULT_TIMER_SETTINGS,
       intervalSeconds: 40,
-      signals: { ...DEFAULT_SIGNALS, roundStart: 'signals.gong', countdown: 'spoken' },
+      signals: { ...DEFAULT_SIGNALS, roundStart: 'signals.unknown', countdown: 'spoken' },
     });
 
     expect(parsed?.intervalSeconds).toBe(0);

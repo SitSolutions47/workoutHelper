@@ -16,6 +16,7 @@ public/sounds/
   de/directions/left.mp3 …      left right up down forward back
   en/…                          same three folders in English
   signals/beep.mp3 …            beep beep-high beep-low double-beep whistle clap
+                                air-horn buzzer siren alarm gong chime cowbell wood-block
   bells/round-start.mp3         rings at the start of every round
   bells/round-end.mp3           rings when a round is over
 ```
@@ -61,11 +62,12 @@ python process_audio.py --jobs jobs.json --rate 32000 --bitrate 48k --tail=-38dB
 
 `process_audio.py` trims silence from the head and tail only — never from inside a clip, so the gap
 in a double beep survives — then gain-matches every clip to the same RMS with a limiter and encodes
-mono mp3. Speech lands around 2–4 kB per word.
+mono mp3. The app evens out loudness again at playback (`core/audio/loudness.ts`), so files don't
+need to match exactly. Speech lands around 2–4 kB per word.
 
 ## What is currently shipped
 
 - **Voices:** German `de-DE-ConradNeural`, English `en-US-GuyNeural`, both at 1.1× speed.
 - **Signals:** synthesized, except `signals/beep`, `bells/round-start` and `bells/round-end`, which
   are Stable Audio takes (seeds 22, 22 and 11).
-- **Total:** 96 files, ~296 kB.
+- **Total:** 104 files, ~341 kB.

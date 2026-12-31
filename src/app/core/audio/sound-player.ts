@@ -1,5 +1,8 @@
 import { DOCUMENT, Service, inject } from '@angular/core';
+import { loudnessGain } from './loudness';
+import { createOutputStage } from './output-stage';
 import { ToneName, playTone } from './tone-synth';
+import { Volume } from './volume';
 
 /** What to play when a sound's file is missing or can't be decoded. */
 export type SoundFallback =
@@ -11,6 +14,12 @@ export interface PlayableSound {
   readonly fallback: SoundFallback;
 }
 
+interface LoadedSound {
+  readonly buffer: AudioBuffer;
+  /** Evens out differences in loudness between the files. */
+  readonly gain: number;
+}
+
 /**
  * Plays short sounds with low latency through the Web Audio API.
  *
@@ -20,10 +29,13 @@ export interface PlayableSound {
 @Service()
 export class SoundPlayer {
   private readonly window = inject(DOCUMENT).defaultView;
+  private readonly volume = inject(Volume);
 
   private context: AudioContext | undefined;
+  /** Everything is played through this node; its gain is the app volume. */
+  private output: GainNode | undefined;
   /** Decoded files by URL; `null` marks a URL without a usable file, so its fallback is used. */
-  private readonly buffers = new Map<string, AudioBuffer | null>();
+  private readonly sounds = new Map<string, LoadedSound | null>();
   private readonly loading = new Map<string, Promise<void>>();
 
   unlock(): void {
@@ -32,6 +44,7 @@ export class SoundPlayer {
     }
     if (!this.context && 'AudioContext' in this.window) {
       this.context = new this.window.AudioContext();
+      this.output = createOutputStage(this.context);
     }
     if (this.context?.state === 'suspended') {
       void this.context.resume();
@@ -51,11 +64,16 @@ export class SoundPlayer {
   }
 
   play(sound: PlayableSound): void {
-    const buffer = this.buffers.get(sound.url);
-    if (buffer && this.context) {
+    if (this.output) {
+      this.output.gain.value = this.volume.percent() / 100;
+    }
+    const loaded = this.sounds.get(sound.url);
+    if (loaded && this.context && this.output) {
       const source = this.context.createBufferSource();
-      source.buffer = buffer;
-      source.connect(this.context.destination);
+      source.buffer = loaded.buffer;
+      const gain = this.context.createGain();
+      gain.gain.value = loaded.gain;
+      source.connect(gain).connect(this.output);
       source.start();
     } else {
       this.playFallback(sound.fallback);
@@ -63,7 +81,7 @@ export class SoundPlayer {
   }
 
   private load(context: AudioContext, url: string): Promise<void> {
-    if (this.buffers.has(url)) {
+    if (this.sounds.has(url)) {
       return Promise.resolve();
     }
     let pending = this.loading.get(url);
@@ -78,8 +96,11 @@ export class SoundPlayer {
         // Also rejects when a dev server answers a missing file with the HTML app shell.
         .then((data) => context.decodeAudioData(data))
         .then(
-          (buffer) => void this.buffers.set(url, buffer),
-          () => void this.buffers.set(url, null),
+          (buffer) => {
+            const gain = loudnessGain(buffer.getChannelData(0), buffer.sampleRate);
+            this.sounds.set(url, { buffer, gain });
+          },
+          () => void this.sounds.set(url, null),
         )
         .finally(() => this.loading.delete(url));
       this.loading.set(url, pending);
@@ -96,6 +117,8 @@ export class SoundPlayer {
     const utterance = new this.window.SpeechSynthesisUtterance(text);
     utterance.lang = locale;
     utterance.rate = 1.1;
+    // Speech synthesis can't be boosted past the device volume.
+    utterance.volume = Math.min(1, this.volume.percent() / 100);
     // Some Android browsers ignore `lang` unless a matching voice is set explicitly.
     const language = locale.split('-')[0];
     const voice = speech.getVoices().find((v) => v.lang.toLowerCase().startsWith(language));
@@ -107,8 +130,8 @@ export class SoundPlayer {
 
   private playFallback(fallback: SoundFallback): void {
     if (fallback.kind === 'tone') {
-      if (this.context) {
-        playTone(this.context, fallback.tone);
+      if (this.context && this.output) {
+        playTone(this.context, this.output, fallback.tone);
       }
       return;
     }

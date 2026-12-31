@@ -56,6 +56,12 @@ export const en: Translations = {
     heading: 'Settings',
     language: 'Language',
     languageHint: 'Timer callouts are played in the selected language.',
+    volume: 'Volume',
+    volumeLabel: 'App volume',
+    volumeText: (percent: number) => `${percent} percent`,
+    volumeHint:
+      'Applies on top of the device volume. Above 100% sounds get louder but slightly compressed.',
+    volumeTest: 'Listen',
     theme: 'Appearance',
     themeOptions: {
       system: 'Match device',

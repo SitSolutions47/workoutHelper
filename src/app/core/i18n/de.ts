@@ -55,6 +55,12 @@ export const de = {
     heading: 'Einstellungen',
     language: 'Sprache',
     languageHint: 'Ansagen im Timer werden in der gewählten Sprache abgespielt.',
+    volume: 'Lautstärke',
+    volumeLabel: 'App-Lautstärke',
+    volumeText: (percent: number) => `${percent} Prozent`,
+    volumeHint:
+      'Gilt zusätzlich zur Gerätelautstärke. Über 100\u00a0% klingen Sounds lauter, aber etwas gepresster.',
+    volumeTest: 'Anhören',
     theme: 'Darstellung',
     themeOptions: {
       system: 'Wie Gerät',

@@ -14,7 +14,7 @@ signal tones — so you react instead of anticipating.
 - Rounds, round duration, break, and a preparation countdown
 - A random gap between callouts, drawn from a range you set (e.g. 5–10 s)
 - A bell at the start and end of every round
-- Pick the callout sounds: numbers 1–30, 8 colors, 6 directions, 6 signal tones
+- Pick the callout sounds: numbers 1–30, 8 colors, 6 directions, 14 signal tones
 - The last 10 started configurations are kept automatically; any configuration can be saved as a
   named favorite
 - The screen stays awake during a workout, and the current configuration is restored on the next
@@ -88,10 +88,13 @@ keeps the timing logic testable and makes pause, resume and skip trivial.
 
 ## Sounds
 
-`public/sounds/` holds 96 generated mp3 files (~296 kB): spoken callouts per language, plus signal
+`public/sounds/` holds 104 generated mp3 files (~341 kB): spoken callouts per language, plus signal
 tones and the round bells. If a file is missing, the app falls back to the Web Speech API for words
 and synthesized tones for signals, so it still runs. See `tools/sounds/README.md` for the file
 layout and how to regenerate them with a different voice.
+
+Every sound is brought to the same loudness at playback and runs through a soft clipper, so the volume in
+the settings can go up to 200% without harsh clipping (see `core/audio/`).
 
 ## Notes on mobile behavior
 

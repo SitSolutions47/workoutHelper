@@ -1,12 +1,21 @@
 import { Component, inject } from '@angular/core';
+import { SoundPlayer } from '../../core/audio/sound-player';
+import { VOLUME_LIMITS, Volume } from '../../core/audio/volume';
 import { I18n } from '../../core/i18n/i18n';
 import { LANGUAGES, LANGUAGE_NAMES } from '../../core/i18n/language';
 import { THEME_ACCENTS, THEME_PREFERENCES, Theme } from '../../core/theme/theme';
 import { PageHeader } from '../../shared/page-header/page-header';
+import { Stepper } from '../../shared/stepper/stepper';
+import { Icon } from '../../shared/icon/icon';
+import {
+  ROUND_START_SOUND,
+  SOUNDS_BY_ID,
+  toPlayableSound,
+} from '../sound-timer/sounds/sound-catalog';
 
 @Component({
   selector: 'app-settings',
-  imports: [PageHeader],
+  imports: [Icon, PageHeader, Stepper],
   template: `
     <app-page-header [heading]="t().settings.heading" backLink="/" />
 
@@ -27,6 +36,25 @@ import { PageHeader } from '../../shared/page-header/page-header';
         }
         <p class="hint">{{ t().settings.languageHint }}</p>
       </fieldset>
+
+      <section class="card volume" aria-labelledby="volume-heading">
+        <h2 id="volume-heading" class="section-heading">{{ t().settings.volume }}</h2>
+        <app-stepper
+          [label]="t().settings.volumeLabel"
+          [value]="volume.percent()"
+          (valueChange)="volume.setPercent($event)"
+          [min]="volumeLimits.min"
+          [max]="volumeLimits.max"
+          [step]="volumeLimits.step"
+          [format]="formatPercent"
+          [valueText]="t().settings.volumeText"
+        />
+        <p class="hint">{{ t().settings.volumeHint }}</p>
+        <button type="button" class="button button--secondary" (click)="testVolume()">
+          <app-icon name="volume-up" />
+          {{ t().settings.volumeTest }}
+        </button>
+      </section>
 
       <fieldset class="card options">
         <legend class="section-heading">{{ t().settings.theme }}</legend>
@@ -102,6 +130,14 @@ import { PageHeader } from '../../shared/page-header/page-header';
     .hint {
       margin-top: 0.5rem;
     }
+    .volume {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .volume .hint {
+      margin-top: 0;
+    }
     .accents {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
@@ -150,9 +186,26 @@ import { PageHeader } from '../../shared/page-header/page-header';
 export class Settings {
   protected readonly i18n = inject(I18n);
   protected readonly theme = inject(Theme);
+  protected readonly volume = inject(Volume);
+  private readonly player = inject(SoundPlayer);
   protected readonly t = this.i18n.t;
+  protected readonly volumeLimits = VOLUME_LIMITS;
+  protected readonly formatPercent = (percent: number) => `${percent} %`;
   protected readonly languages = LANGUAGES;
   protected readonly languageNames = LANGUAGE_NAMES;
   protected readonly themePreferences = THEME_PREFERENCES;
   protected readonly themeAccents = THEME_ACCENTS;
+
+  /** Plays a spoken callout, then a bell: the two kinds of sounds a workout uses. */
+  protected testVolume(): void {
+    // Unlocking must happen inside the tap handler, before anything async.
+    this.player.unlock();
+    const language = this.i18n.language();
+    const callout = SOUNDS_BY_ID.get('numbers.1') ?? ROUND_START_SOUND;
+    const sounds = [callout, ROUND_START_SOUND].map((sound) => toPlayableSound(sound, language));
+    void this.player.preload(sounds).then(() => {
+      this.player.play(sounds[0]);
+      setTimeout(() => this.player.play(sounds[1]), 700);
+    });
+  }
 }

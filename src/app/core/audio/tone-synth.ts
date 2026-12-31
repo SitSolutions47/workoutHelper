@@ -1,62 +1,67 @@
 export type ToneName =
-  | 'beep'
-  | 'beep-high'
-  | 'beep-low'
-  | 'double-beep'
-  | 'whistle'
-  | 'clap'
-  | 'bell'
-  | 'triple-bell';
+  'beep' | 'beep-high' | 'beep-low' | 'double-beep' | 'whistle' | 'clap' | 'bell' | 'triple-bell';
 
 /**
  * Synthesizes simple signal sounds. Only used as a stand-in while no recorded file exists for a
  * sound, so the timer is usable before real sound files are added.
  */
-export function playTone(context: AudioContext, tone: ToneName): void {
+export function playTone(context: AudioContext, output: AudioNode, tone: ToneName): void {
   const now = context.currentTime;
   switch (tone) {
     case 'beep':
-      return beep(context, now, 880, 0.15);
+      return beep(context, output, now, 880, 0.15);
     case 'beep-high':
-      return beep(context, now, 1320, 0.15);
+      return beep(context, output, now, 1320, 0.15);
     case 'beep-low':
-      return beep(context, now, 440, 0.25);
+      return beep(context, output, now, 440, 0.25);
     case 'double-beep':
-      beep(context, now, 880, 0.1);
-      return beep(context, now + 0.18, 880, 0.1);
+      beep(context, output, now, 880, 0.1);
+      return beep(context, output, now + 0.18, 880, 0.1);
     case 'whistle':
-      return whistle(context, now);
+      return whistle(context, output, now);
     case 'clap':
-      return clap(context, now);
+      return clap(context, output, now);
     case 'bell':
-      return bell(context, now);
+      return bell(context, output, now);
     case 'triple-bell':
       for (let i = 0; i < 3; i++) {
-        bell(context, now + i * 0.35);
+        bell(context, output, now + i * 0.35);
       }
       return;
   }
 }
 
-function envelope(context: AudioContext, start: number, duration: number, peak: number): GainNode {
+function envelope(
+  context: AudioContext,
+  output: AudioNode,
+  start: number,
+  duration: number,
+  peak: number,
+): GainNode {
   const gain = context.createGain();
   gain.gain.setValueAtTime(0.0001, start);
   gain.gain.exponentialRampToValueAtTime(peak, start + 0.01);
   gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-  gain.connect(context.destination);
+  gain.connect(output);
   return gain;
 }
 
-function beep(context: AudioContext, start: number, frequency: number, duration: number): void {
+function beep(
+  context: AudioContext,
+  output: AudioNode,
+  start: number,
+  frequency: number,
+  duration: number,
+): void {
   const oscillator = context.createOscillator();
   oscillator.type = 'square';
   oscillator.frequency.value = frequency;
-  oscillator.connect(envelope(context, start, duration, 0.25));
+  oscillator.connect(envelope(context, output, start, duration, 0.25));
   oscillator.start(start);
   oscillator.stop(start + duration + 0.02);
 }
 
-function whistle(context: AudioContext, start: number): void {
+function whistle(context: AudioContext, output: AudioNode, start: number): void {
   const duration = 0.45;
   const oscillator = context.createOscillator();
   oscillator.frequency.value = 2600;
@@ -65,16 +70,20 @@ function whistle(context: AudioContext, start: number): void {
   const trillDepth = context.createGain();
   trillDepth.gain.value = 120;
   trill.connect(trillDepth).connect(oscillator.frequency);
-  oscillator.connect(envelope(context, start, duration, 0.3));
+  oscillator.connect(envelope(context, output, start, duration, 0.3));
   oscillator.start(start);
   trill.start(start);
   oscillator.stop(start + duration + 0.02);
   trill.stop(start + duration + 0.02);
 }
 
-function clap(context: AudioContext, start: number): void {
+function clap(context: AudioContext, output: AudioNode, start: number): void {
   const duration = 0.12;
-  const noise = context.createBuffer(1, Math.ceil(context.sampleRate * duration), context.sampleRate);
+  const noise = context.createBuffer(
+    1,
+    Math.ceil(context.sampleRate * duration),
+    context.sampleRate,
+  );
   const samples = noise.getChannelData(0);
   for (let i = 0; i < samples.length; i++) {
     samples[i] = Math.random() * 2 - 1;
@@ -85,12 +94,12 @@ function clap(context: AudioContext, start: number): void {
   filter.type = 'bandpass';
   filter.frequency.value = 1200;
   filter.Q.value = 0.8;
-  source.connect(filter).connect(envelope(context, start, duration, 0.9));
+  source.connect(filter).connect(envelope(context, output, start, duration, 0.9));
   source.start(start);
 }
 
 /** Inharmonic partials with staggered decay give a metallic, boxing-bell-like strike. */
-function bell(context: AudioContext, start: number): void {
+function bell(context: AudioContext, output: AudioNode, start: number): void {
   const fundamental = 780;
   const partials = [
     { ratio: 1, level: 0.35, decay: 1.2 },
@@ -100,7 +109,7 @@ function bell(context: AudioContext, start: number): void {
   for (const partial of partials) {
     const oscillator = context.createOscillator();
     oscillator.frequency.value = fundamental * partial.ratio;
-    oscillator.connect(envelope(context, start, partial.decay, partial.level));
+    oscillator.connect(envelope(context, output, start, partial.decay, partial.level));
     oscillator.start(start);
     oscillator.stop(start + partial.decay + 0.02);
   }

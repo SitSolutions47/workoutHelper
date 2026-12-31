@@ -92,6 +92,14 @@ const SIGNALS = [
   tone('signals', 'double-beep', 'double-beep', 'Doppelton', 'Double beep'),
   tone('signals', 'whistle', 'whistle', 'Pfiff', 'Whistle'),
   tone('signals', 'clap', 'clap', 'Klatschen', 'Clap'),
+  tone('signals', 'air-horn', 'beep-low', 'Drucklufthorn', 'Air horn'),
+  tone('signals', 'buzzer', 'beep-low', 'Buzzer', 'Buzzer'),
+  tone('signals', 'siren', 'whistle', 'Sirene', 'Siren'),
+  tone('signals', 'alarm', 'double-beep', 'Alarm', 'Alarm'),
+  tone('signals', 'gong', 'bell', 'Gong', 'Gong'),
+  tone('signals', 'chime', 'bell', 'Glockenspiel', 'Chime'),
+  tone('signals', 'cowbell', 'beep', 'Kuhglocke', 'Cowbell'),
+  tone('signals', 'wood-block', 'clap', 'Holzblock', 'Wood block'),
 ];
 
 /** Selectable callouts, in display order. */
