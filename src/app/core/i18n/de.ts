@@ -45,6 +45,12 @@ export const de = {
     listener: 'Active Listener',
     listenerSummary: 'Timer und Stoppuhr per Sprache steuern',
   },
+  install: {
+    heading: 'App installieren',
+    share: 'Tippe im Browser auf „Teilen“ (evtl. im Menü „•••“)',
+    addToHomeScreen: 'Wähle „Zum Home-Bildschirm“',
+    confirm: 'Bestätige mit „Hinzufügen“',
+  },
   settings: {
     heading: 'Einstellungen',
     language: 'Sprache',

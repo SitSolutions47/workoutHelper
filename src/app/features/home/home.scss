@@ -7,6 +7,11 @@
   padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
 }
 
+// Without a hint to show, the empty element must not add a flex gap.
+app-install-hint:not(:has(section)) {
+  display: none;
+}
+
 .section-heading {
   margin-bottom: 0.75rem;
 }

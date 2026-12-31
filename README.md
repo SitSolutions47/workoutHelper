@@ -95,6 +95,8 @@ layout and how to regenerate them with a different voice.
 
 ## Notes on mobile behavior
 
+- Android browsers offer to install the app themselves. iOS has no install prompt, so the home page
+  shows iPhone and iPad users how to add it to the home screen, until it's installed or dismissed.
 - Audio is unlocked by the tap on **Start**; browsers block sound that no gesture initiated.
 - A screen wake lock is held while a workout runs, because browsers throttle timers on a locked
   screen. If the lock is denied, the workout still runs off the wall clock.

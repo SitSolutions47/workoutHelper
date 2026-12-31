@@ -46,6 +46,12 @@ export const en: Translations = {
     listener: 'Active Listener',
     listenerSummary: 'Control a timer and stopwatch by voice',
   },
+  install: {
+    heading: 'Install the app',
+    share: 'Tap “Share” in your browser (it may be in the “•••” menu)',
+    addToHomeScreen: 'Choose “Add to Home Screen”',
+    confirm: 'Confirm with “Add”',
+  },
   settings: {
     heading: 'Settings',
     language: 'Language',

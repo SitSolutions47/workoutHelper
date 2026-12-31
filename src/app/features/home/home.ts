@@ -12,10 +12,11 @@ import {
 } from '../sound-timer/model/timer-settings';
 import { settingsTitle, summarizeSettings } from '../sound-timer/model/timer-summary';
 import { TimerPresets } from '../sound-timer/services/timer-presets';
+import { InstallHint } from './install-hint/install-hint';
 
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, Icon, PageHeader],
+  imports: [RouterLink, Icon, InstallHint, PageHeader],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })
