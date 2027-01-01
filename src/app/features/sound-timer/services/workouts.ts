@@ -9,14 +9,13 @@ import {
 } from '../model/workout';
 import { GroupedList } from './grouped-list';
 
+export const WORKOUTS_KEY = 'sound-timer.workouts.v1';
+
 /** Stores the user's workouts. */
 @Service()
 export class Workouts extends GroupedList<Workout> {
   constructor() {
-    super(
-      { items: 'sound-timer.workouts.v1', groups: 'sound-timer.workout-groups.v1' },
-      parseWorkout,
-    );
+    super({ items: WORKOUTS_KEY, groups: 'sound-timer.workout-groups.v1' }, parseWorkout);
   }
 
   create(name: string): Workout {

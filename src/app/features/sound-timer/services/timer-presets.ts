@@ -14,6 +14,7 @@ import {
 export const HISTORY_LIMIT = 10;
 
 const DRAFT_KEY = 'sound-timer.draft.v1';
+const DRAFT_FAVORITE_KEY = 'sound-timer.draft-favorite.v1';
 const HISTORY_KEY = 'sound-timer.history.v1';
 
 export interface HistoryEntry {
@@ -40,8 +41,13 @@ export class TimerPresets {
       DEFAULT_TIMER_SETTINGS,
   );
 
+  private readonly _draftFavoriteId = signal(asId(this.storage.read(DRAFT_FAVORITE_KEY)));
+  /** The favorite the draft was opened from; it may have been deleted since. */
+  readonly draftFavoriteId = this._draftFavoriteId.asReadonly();
+
   constructor() {
     effect(() => this.storage.write(DRAFT_KEY, this.draft()));
+    effect(() => this.storage.write(DRAFT_FAVORITE_KEY, this._draftFavoriteId() ?? null));
     effect(() => this.storage.write(HISTORY_KEY, this._history()));
   }
 
@@ -62,8 +68,15 @@ export class TimerPresets {
     return () => this._history.set(before);
   }
 
-  load(settings: TimerSettings): void {
+  /** `favoriteId` names the favorite the settings come from, so changes can be saved to it. */
+  load(settings: TimerSettings, favoriteId?: string): void {
     this.draft.set(copyTimerSettings(settings));
+    this._draftFavoriteId.set(favoriteId);
+  }
+
+  /** The draft was saved as this favorite. */
+  linkDraft(favoriteId: string): void {
+    this._draftFavoriteId.set(favoriteId);
   }
 
   /** Removes a deleted sound from every stored configuration. */
@@ -73,6 +86,10 @@ export class TimerPresets {
       entries.map((entry) => ({ ...entry, settings: withoutSound(entry.settings, soundId) })),
     );
   }
+}
+
+function asId(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined;
 }
 
 function parseHistoryEntry(value: unknown): HistoryEntry | undefined {

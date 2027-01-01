@@ -27,6 +27,7 @@
 }
 
 .layout {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
@@ -35,6 +36,37 @@
   margin: 0 auto;
   padding: calc(1rem + env(safe-area-inset-top, 0px)) 1.25rem
     calc(1.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+.display-button {
+  position: absolute;
+  top: calc(0.75rem + env(safe-area-inset-top, 0px));
+  right: max(0.75rem, env(safe-area-inset-right, 0px));
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--phase-fg);
+
+  &:focus-visible {
+    outline-color: var(--phase-fg);
+  }
+
+  app-icon {
+    width: 2rem;
+    height: 2rem;
+  }
+}
+
+// Clear of the button above, on all lines beside it.
+.phase {
+  padding-right: 3rem;
 }
 
 .parts,

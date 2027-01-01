@@ -27,7 +27,11 @@
     </p>
     <app-workout-timeline [segments]="quick.segments" [onWorkColor]="true" />
     <div class="quick-actions">
-      <button type="button" class="button quick-adjust" (click)="open(quick.settings)">
+      <button
+        type="button"
+        class="button quick-adjust"
+        (click)="open(quick.settings, quick.favorite)"
+      >
         {{ t().home.adjust }}
       </button>
       <button type="button" class="button quick-start" (click)="start(quick.settings, quick.name)">
@@ -57,7 +61,7 @@
         [list]="favorites"
         [actions]="actions"
         [describe]="describeFavorite()"
-        (opened)="open($event.settings)"
+        (opened)="open($event.settings, $event)"
         (started)="start($event.settings, $event.name)"
       />
     </section>

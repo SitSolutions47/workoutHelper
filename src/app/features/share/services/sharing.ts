@@ -1,4 +1,5 @@
 import { DOCUMENT, Service, inject } from '@angular/core';
+import { fromBase64, toBase64 } from '../../../core/files/base64';
 import { Favorites } from '../../sound-timer/services/favorites';
 import { OWN_SOUND_LIMITS, SoundLibrary } from '../../sound-timer/services/sound-library';
 import { Workouts } from '../../sound-timer/services/workouts';
@@ -15,14 +16,7 @@ import {
   replaceOwnSounds,
   unpack,
 } from '../model/shared-item';
-import {
-  SHARE_PARAMETER,
-  dataFromLink,
-  decodeFromLink,
-  encodeForLink,
-  fromBase64,
-  toBase64,
-} from '../model/share-link';
+import { SHARE_PARAMETER, dataFromLink, decodeFromLink, encodeForLink } from '../model/share-link';
 
 /** More would be far beyond any file this app writes. */
 const MAX_FILE_BYTES = 100 * 1024 * 1024;

@@ -36,6 +36,17 @@ describe('Favorites', () => {
     expect(favorites.remove('missing')).toBe(-1);
   });
 
+  it('saves changed settings and can undo it', () => {
+    const sparring = favorites.create(settings(12), { name: 'Sparring', description: 'Mi' });
+    const undo = favorites.saveSettings(sparring, settings(6));
+    expect(favorites.find(sparring.id)).toEqual({ ...sparring, settings: settings(6) });
+    expect(favorites.findBySettings(settings(6))?.name).toBe('Sparring');
+    expect(favorites.findBySettings(settings(12))).toBeUndefined();
+
+    undo();
+    expect(favorites.find(sparring.id)).toEqual(sparring);
+  });
+
   it('changes the name without touching the settings', () => {
     const { id } = favorites.create(settings(12), { name: 'Sparring' });
     favorites.update(id, { name: 'Technik', description: 'Locker' });

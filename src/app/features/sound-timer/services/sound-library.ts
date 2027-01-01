@@ -1,10 +1,12 @@
 import { Service, computed, effect, inject, signal } from '@angular/core';
 import { AudioClip } from '../../../core/audio/clip';
 import { PlayableSound, SoundPlayer } from '../../../core/audio/sound-player';
+import { SoundChannel } from '../../../core/audio/volume';
 import { I18n } from '../../../core/i18n/i18n';
 import { createId } from '../../../core/id/create-id';
 import { AudioStore } from '../../../core/storage/audio-store';
 import { LocalStorage } from '../../../core/storage/local-storage';
+import { StorageProtection } from '../../../core/storage/storage-protection';
 import { asNumber, asRecord, asText, parseList } from '../../../core/storage/parse';
 import {
   OwnSound,
@@ -17,7 +19,7 @@ import { Favorites } from './favorites';
 import { TimerPresets } from './timer-presets';
 import { Workouts } from './workouts';
 
-const OWN_SOUNDS_KEY = 'sound-timer.own-sounds.v1';
+export const OWN_SOUNDS_KEY = 'sound-timer.own-sounds.v1';
 
 export const OWN_SOUND_LIMITS = { name: 30, seconds: 15, count: 100 } as const;
 
@@ -26,6 +28,7 @@ export const OWN_SOUND_LIMITS = { name: 30, seconds: 15, count: 100 } as const;
 export class SoundLibrary {
   private readonly storage = inject(LocalStorage);
   private readonly audio = inject(AudioStore);
+  private readonly protection = inject(StorageProtection);
   private readonly player = inject(SoundPlayer);
   private readonly i18n = inject(I18n);
   private readonly presets = inject(TimerPresets);
@@ -76,12 +79,12 @@ export class SoundLibrary {
   }
 
   /** Plays a sound right away. Must be called from a tap handler, or browsers block the audio. */
-  preview(id: string): void {
+  preview(id: string, channel: SoundChannel): void {
     const playable = this.playable(id);
     if (playable) {
       this.player.silence();
       this.player.unlock();
-      void this.player.preload([playable]).then(() => this.player.play(playable));
+      void this.player.preload([playable]).then(() => this.player.play(playable, channel));
     }
   }
 
@@ -90,8 +93,7 @@ export class SoundLibrary {
     const sound = ownSound(createId(), label.slice(0, OWN_SOUND_LIMITS.name), clip.seconds);
     await this.audio.write(sound.id, clip.data);
     this._own.update((sounds) => [sound, ...sounds]);
-    // Asks the browser not to clear the recordings when the device runs low on space.
-    void navigator.storage?.persist?.().catch(() => undefined);
+    this.protection.request();
     return sound;
   }
 
@@ -120,7 +122,7 @@ export class SoundLibrary {
   }
 }
 
-function parseOwnSound(value: unknown): OwnSound | undefined {
+export function parseOwnSound(value: unknown): OwnSound | undefined {
   const record = asRecord(value);
   const name = record?.['name'];
   const seconds = asNumber(record?.['seconds'], 0, OWN_SOUND_LIMITS.seconds);

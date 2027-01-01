@@ -6,7 +6,6 @@ import {
   copyWorkout,
   createBreakStep,
   createTimerStep,
-  exampleWorkout,
   parseWorkout,
   totalDuration,
   totalRounds,
@@ -71,14 +70,6 @@ describe('workoutWithoutSound', () => {
 describe('parseWorkout', () => {
   it('reads back what was stored', () => {
     expect(parseWorkout(JSON.parse(JSON.stringify(workout)))).toEqual(workout);
-    const example = exampleWorkout({
-      name: 'n',
-      warmUp: 'w',
-      technique: 't',
-      heavyBag: 'h',
-      coolDown: 'c',
-    });
-    expect(parseWorkout(JSON.parse(JSON.stringify(example)))).toEqual(example);
   });
 
   it('leaves out unusable parts and limits the rest', () => {

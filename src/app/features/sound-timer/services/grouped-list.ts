@@ -2,6 +2,7 @@ import { Signal, computed, effect, inject, signal } from '@angular/core';
 import { createId } from '../../../core/id/create-id';
 import { LocalStorage } from '../../../core/storage/local-storage';
 import { parseList } from '../../../core/storage/parse';
+import { StorageProtection } from '../../../core/storage/storage-protection';
 import { Group, Groupable, Section, groupItems, moveElement, parseGroup } from '../model/group';
 
 /** What favorites and workouts have in common. */
@@ -22,6 +23,7 @@ export interface RemovedGroup {
 export abstract class GroupedList<Item extends ListItem> {
   private readonly _all;
   private readonly _groups;
+  private readonly protection = inject(StorageProtection);
 
   /** All items. Within a group, they keep the order they have here. */
   readonly all: Signal<readonly Item[]>;
@@ -50,6 +52,7 @@ export abstract class GroupedList<Item extends ListItem> {
   }
 
   add(item: Item, index = 0): void {
+    this.protection.request();
     this._all.update((all) => [...all.slice(0, index), item, ...all.slice(index)]);
   }
 

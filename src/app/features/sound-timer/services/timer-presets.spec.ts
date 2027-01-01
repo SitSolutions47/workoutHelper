@@ -20,6 +20,19 @@ describe('TimerPresets', () => {
     expect(presets.history()).toEqual([]);
   });
 
+  it('remembers across a restart which favorite the draft comes from', () => {
+    presets.load(settings(3), 'favorite');
+    TestBed.tick();
+    TestBed.resetTestingModule();
+    presets = TestBed.inject(TimerPresets);
+    expect(presets.draftFavoriteId()).toBe('favorite');
+
+    presets.load(settings(5));
+    expect(presets.draftFavoriteId()).toBeUndefined();
+    presets.linkDraft('new');
+    expect(presets.draftFavoriteId()).toBe('new');
+  });
+
   it('records used settings newest first', () => {
     presets.recordUsage(settings(3));
     presets.recordUsage(settings(5));

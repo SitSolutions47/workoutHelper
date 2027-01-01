@@ -6,7 +6,7 @@ import { PageHeader } from '../../../shared/page-header/page-header';
 import { SharedEntry } from '../../share/model/shared-item';
 import { GroupedEntries } from '../grouped-entries/grouped-entries';
 import { ListActions } from '../list-actions/list-actions';
-import { Workout, exampleWorkout } from '../model/workout';
+import { Workout } from '../model/workout';
 import { summarizeWorkout } from '../model/timer-summary';
 import { TimerStarter } from '../services/timer-starter';
 import { Workouts } from '../services/workouts';
@@ -46,11 +46,11 @@ import { workoutSegments } from '../workout-timeline/timeline-segments';
         <app-icon name="add" />
         {{ t().workouts.create }}
       </button>
-      @if (isEmpty()) {
-        <button type="button" class="button button--secondary" (click)="openExample()">
-          {{ t().workouts.example }}
-        </button>
-      } @else {
+      <a class="button button--secondary" routerLink="/workouts/templates">
+        <app-icon name="fitness" />
+        {{ t().templates.heading }}
+      </a>
+      @if (!isEmpty()) {
         <button type="button" class="button button--secondary" (click)="actions.createGroup()">
           <app-icon name="create-new-folder" />
           {{ t().presets.addGroup }}
@@ -87,12 +87,6 @@ export class WorkoutsPage {
 
   protected create(): void {
     this.open(this.workouts.create(this.t().workouts.defaultName));
-  }
-
-  protected openExample(): void {
-    const workout = exampleWorkout(this.t().workouts.exampleTitles);
-    this.workouts.add(workout);
-    this.open(workout);
   }
 
   protected open(workout: Workout): void {

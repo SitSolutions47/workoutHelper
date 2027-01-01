@@ -48,6 +48,13 @@
     @if (current.calloutsEnabled) {
       <p class="hint">{{ t().timer.calloutsPick }}</p>
       <app-sound-picker class="sounds" [formField]="fields.soundIds" />
+      @if (current.soundIds.length > 1) {
+        <app-focus-picker
+          class="focus"
+          [formField]="fields.focusIds"
+          [soundIds]="current.soundIds"
+        />
+      }
       <app-stepper
         [formField]="fields.minGapSeconds"
         [label]="t().timer.minGap"
@@ -63,6 +70,17 @@
         [valueText]="t().units.seconds"
       />
       <p class="hint">{{ t().timer.calloutsHint }}</p>
+      @if (current.rounds > 1) {
+        <label class="toggle-row">
+          <span>{{ t().timer.fasterRounds }}</span>
+          <input type="checkbox" role="switch" class="switch" [formField]="fields.fasterRounds" />
+        </label>
+      }
+      <label class="toggle-row">
+        <span>{{ t().timer.finalSprint }}</span>
+        <input type="checkbox" role="switch" class="switch" [formField]="fields.finalSprint" />
+      </label>
+      <p class="hint">{{ t().timer.fasterHint }}</p>
     } @else {
       <p class="hint">{{ t().timer.calloutsOffHint }}</p>
     }
@@ -127,5 +145,16 @@
     }
     <app-sound-select [label]="t().timer.signals.roundEnd" [formField]="fields.signals.roundEnd" />
     <app-sound-select [label]="t().timer.signals.finish" [formField]="fields.signals.finish" />
+    @if (current.rounds > 1) {
+      <label class="toggle-row">
+        <span>{{ t().timer.announceRounds }}</span>
+        <input type="checkbox" role="switch" class="switch" [formField]="fields.announceRounds" />
+      </label>
+    }
+    <label class="toggle-row">
+      <span>{{ t().timer.announceHalfway }}</span>
+      <input type="checkbox" role="switch" class="switch" [formField]="fields.announceHalfway" />
+    </label>
+    <p class="hint">{{ t().timer.roundInfoHint }}</p>
   </div>
 </details>

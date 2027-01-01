@@ -30,6 +30,16 @@ export interface TimerSettings {
   maxGapSeconds: number;
   /** Callout sound ids, in catalog order. */
   soundIds: string[];
+  /** Callouts that come up more often. May name sounds that aren't selected (anymore). */
+  focusIds: string[];
+  /** Callouts get closer together from round to round. */
+  fasterRounds: boolean;
+  /** Callouts get closer together at the end of every round. */
+  finalSprint: boolean;
+  /** Whether every round begins with "Round 3 of 6" or "Last round". */
+  announceRounds: boolean;
+  /** Whether the middle of every round is announced. */
+  announceHalfway: boolean;
   signals: SignalSounds;
 }
 
@@ -69,6 +79,11 @@ export const DEFAULT_TIMER_SETTINGS: TimerSettings = {
   minGapSeconds: 5,
   maxGapSeconds: 10,
   soundIds: [],
+  focusIds: [],
+  fasterRounds: false,
+  finalSprint: false,
+  announceRounds: false,
+  announceHalfway: false,
   signals: DEFAULT_SIGNALS,
 };
 
@@ -134,15 +149,34 @@ export function sameTimerSettings(a: TimerSettings, b: TimerSettings): boolean {
     a.calloutsEnabled === b.calloutsEnabled &&
     a.minGapSeconds === b.minGapSeconds &&
     a.maxGapSeconds === b.maxGapSeconds &&
-    a.soundIds.length === b.soundIds.length &&
-    a.soundIds.every((id, index) => id === b.soundIds[index]) &&
+    a.fasterRounds === b.fasterRounds &&
+    a.finalSprint === b.finalSprint &&
+    a.announceRounds === b.announceRounds &&
+    a.announceHalfway === b.announceHalfway &&
+    sameIds(a.soundIds, b.soundIds) &&
+    sameIds(focusedSounds(a), focusedSounds(b)) &&
     SIGNAL_EVENTS.every((event) => a.signals[event] === b.signals[event])
   );
 }
 
+function sameIds(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((id, index) => id === b[index]);
+}
+
 /** Deep copy, so editing the copy never changes a stored preset. */
 export function copyTimerSettings(settings: TimerSettings): TimerSettings {
-  return { ...settings, soundIds: [...settings.soundIds], signals: { ...settings.signals } };
+  return {
+    ...settings,
+    soundIds: [...settings.soundIds],
+    focusIds: [...settings.focusIds],
+    signals: { ...settings.signals },
+  };
+}
+
+/** The selected callouts that come up more often. None when that would be all of them. */
+export function focusedSounds({ soundIds, focusIds }: TimerSettings): string[] {
+  const focused = soundIds.filter((id) => focusIds.includes(id));
+  return focused.length < soundIds.length ? focused : [];
 }
 
 /** Whether callouts will be heard: switching them on alone does nothing until sounds are picked. */
@@ -166,7 +200,12 @@ export function withoutSound(settings: TimerSettings, soundId: string): TimerSet
       signals[event] = DEFAULT_SIGNALS[event];
     }
   }
-  return { ...settings, soundIds: settings.soundIds.filter((id) => id !== soundId), signals };
+  return {
+    ...settings,
+    soundIds: settings.soundIds.filter((id) => id !== soundId),
+    focusIds: settings.focusIds.filter((id) => id !== soundId),
+    signals,
+  };
 }
 
 /**
@@ -177,6 +216,10 @@ const LEGACY_SETTINGS = {
   intervalSeconds: 0,
   countdownSeconds: 0,
   calloutsEnabled: true,
+  fasterRounds: false,
+  finalSprint: false,
+  announceRounds: false,
+  announceHalfway: false,
   signals: DEFAULT_SIGNALS,
 } as const;
 
@@ -218,7 +261,13 @@ export function parseTimerSettings(value: unknown): TimerSettings | undefined {
   const rawInterval = record['intervalSeconds'];
   const intervalSeconds = typeof rawInterval === 'number' ? Math.round(rawInterval) : NaN;
   const countdownSeconds = number('countdownSeconds', TIMER_LIMITS.countdownSeconds);
-  const calloutsEnabled = record['calloutsEnabled'];
+  const flag = (
+    key: 'calloutsEnabled' | 'fasterRounds' | 'finalSprint' | 'announceRounds' | 'announceHalfway',
+  ) => {
+    const raw = record[key];
+    return typeof raw === 'boolean' ? raw : LEGACY_SETTINGS[key];
+  };
+  const soundIds = parseCalloutIds(rawSoundIds);
 
   return {
     prepSeconds,
@@ -232,13 +281,23 @@ export function parseTimerSettings(value: unknown): TimerSettings | undefined {
       countdownSeconds === undefined
         ? LEGACY_SETTINGS.countdownSeconds
         : Math.round(countdownSeconds),
-    calloutsEnabled:
-      typeof calloutsEnabled === 'boolean' ? calloutsEnabled : LEGACY_SETTINGS.calloutsEnabled,
+    calloutsEnabled: flag('calloutsEnabled'),
     minGapSeconds: Math.min(minGapSeconds, maxGapSeconds),
     maxGapSeconds: Math.max(minGapSeconds, maxGapSeconds),
-    soundIds: sortCalloutIds(rawSoundIds.filter((id): id is string => typeof id === 'string')),
+    soundIds,
+    focusIds: parseCalloutIds(record['focusIds']).filter((id) => soundIds.includes(id)),
+    fasterRounds: flag('fasterRounds'),
+    finalSprint: flag('finalSprint'),
+    announceRounds: flag('announceRounds'),
+    announceHalfway: flag('announceHalfway'),
     signals: parseSignals(record['signals']),
   };
+}
+
+function parseCalloutIds(value: unknown): string[] {
+  return Array.isArray(value)
+    ? sortCalloutIds(value.filter((id): id is string => typeof id === 'string'))
+    : [];
 }
 
 function parseSignals(value: unknown): SignalSounds {

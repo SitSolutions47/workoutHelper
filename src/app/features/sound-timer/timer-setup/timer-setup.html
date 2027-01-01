@@ -5,6 +5,15 @@
 </app-page-header>
 
 <main class="page">
+  @if (favorite(); as current) {
+    <p class="favorite">
+      <app-icon name="star-outline" />
+      <span class="favorite-name">{{ current.name }}</span>
+      @if (isChanged()) {
+        <span class="hint">{{ t().timer.changed }}</span>
+      }
+    </p>
+  }
   <app-workout-timeline
     class="overview"
     [segments]="segments()"
@@ -17,9 +26,14 @@
   <div class="action-bar">
     <div class="action-bar-row">
       <p class="action-bar-total">{{ t().timer.total(totalDuration()) }}</p>
-      <button type="button" class="button button--secondary" (click)="openSaveDialog()">
+      <button
+        type="button"
+        class="button button--secondary"
+        [disabled]="settingsForm().invalid()"
+        (click)="save()"
+      >
         <app-icon name="star-outline" />
-        {{ t().timer.saveFavorite }}
+        {{ isChanged() ? t().common.save : t().timer.saveFavorite }}
       </button>
       <button
         type="button"
@@ -34,5 +48,6 @@
   </div>
 </main>
 
+<app-options-menu />
 <app-details-dialog [list]="favorites" />
 <app-share-dialog />

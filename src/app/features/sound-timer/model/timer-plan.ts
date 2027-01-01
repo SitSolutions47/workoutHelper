@@ -1,5 +1,10 @@
-import { NO_SOUND, countdownSoundId } from '../sounds/sound-catalog';
-import { DEFAULT_SIGNALS, TimerSettings, playsCallouts } from './timer-settings';
+import {
+  HALFWAY_SOUND_ID,
+  NO_SOUND,
+  countdownSoundId,
+  roundSoundIds,
+} from '../sounds/sound-catalog';
+import { DEFAULT_SIGNALS, TimerSettings, focusedSounds, playsCallouts } from './timer-settings';
 
 export type PhaseKind = 'prep' | 'work' | 'rest';
 
@@ -13,13 +18,22 @@ export interface TimerPhase {
 }
 
 export type CueKind =
-  'announcement' | 'round-start' | 'interval' | 'countdown' | 'callout' | 'round-end' | 'finish';
+  | 'announcement'
+  | 'round-start'
+  | 'round-info'
+  | 'interval'
+  | 'countdown'
+  | 'callout'
+  | 'round-end'
+  | 'finish';
 
 export interface TimerCue {
   readonly kind: CueKind;
   /** Seconds from workout start. */
   readonly at: number;
   readonly soundId: string;
+  /** Plays right after the first sound, when both together make a sentence. */
+  readonly nextSoundId?: string;
 }
 
 export interface TimerPlan {
@@ -46,6 +60,30 @@ export interface IntervalPosition {
 /** Callouts keep this distance to other signals in a round, so sounds don't overlap. */
 export const CALLOUT_MARGIN_SECONDS = 1;
 
+/** How long a bell rings before words can be understood. */
+export const AFTER_BELL_SECONDS = 1.6;
+/** Callouts stay silent this long after something else is said. */
+export const ANNOUNCEMENT_SECONDS = 3;
+/** And this long before, so they have ended by then. */
+const BEFORE_ANNOUNCEMENT_SECONDS = 2;
+/** In shorter rounds, there's no time to announce the middle. */
+const MIN_HALFWAY_ROUND_SECONDS = 20;
+
+/** Callouts come this much faster in the last round, or at the end of a round. */
+const SPEED_UP = 0.5;
+/** The final sprint begins this long before the end of a round, or halfway in short rounds. */
+export const SPRINT_SECONDS = 30;
+/** Faster callouts would talk over each other, unless the user chose an even smaller gap. */
+const MIN_FAST_GAP_SECONDS = 2;
+/** How much more often a focused callout comes up. */
+const FOCUS_WEIGHT = 3;
+
+/** A stretch of time without callouts; its borders are free. */
+interface Quiet {
+  readonly from: number;
+  readonly to: number;
+}
+
 /**
  * Lays out a whole workout upfront, including every randomized callout. Keeping this pure makes
  * the timing testable and lets the running session simply play cues as their time comes.
@@ -59,10 +97,11 @@ export function buildTimerPlan(
   const { signals } = settings;
   let time = 0;
   let previousCalloutId: string | undefined;
+  const focused = focusedSounds(settings);
 
-  const cue = (kind: CueKind, at: number, soundId: string) => {
+  const cue = (kind: CueKind, at: number, soundId: string, nextSoundId?: string) => {
     if (soundId !== NO_SOUND) {
-      cues.push({ kind, at, soundId });
+      cues.push({ kind, at, soundId, ...(nextSoundId && { nextSoundId }) });
     }
   };
 
@@ -94,15 +133,31 @@ export function buildTimerPlan(
     }
     countdown(work, switches);
 
+    const quiet: Quiet[] = switches.map((at) => ({
+      from: at - CALLOUT_MARGIN_SECONDS,
+      to: at + CALLOUT_MARGIN_SECONDS,
+    }));
+    for (const info of roundInfo(work, settings, switches)) {
+      cue('round-info', info.at, ...info.sounds);
+      quiet.push({
+        from: info.at - BEFORE_ANNOUNCEMENT_SECONDS,
+        to: info.at + ANNOUNCEMENT_SECONDS,
+      });
+    }
+
     if (playsCallouts(settings)) {
-      const gap = () =>
-        settings.minGapSeconds + random() * (settings.maxGapSeconds - settings.minGapSeconds);
+      const gapAfter = (at: number) => {
+        const gap =
+          settings.minGapSeconds + random() * (settings.maxGapSeconds - settings.minGapSeconds);
+        const faster = gap * gapFactor(settings, work, at);
+        return Math.max(faster, Math.min(gap, MIN_FAST_GAP_SECONDS));
+      };
       const last = work.end - settings.countdownSeconds - CALLOUT_MARGIN_SECONDS;
-      for (let at = work.start + gap(); at <= last; at += gap()) {
-        if (switches.some((switchAt) => Math.abs(at - switchAt) < CALLOUT_MARGIN_SECONDS)) {
+      for (let at = work.start + gapAfter(work.start); at <= last; at += gapAfter(at)) {
+        if (quiet.some(({ from, to }) => at > from && at < to)) {
           continue;
         }
-        const soundId = pickSound(settings.soundIds, previousCalloutId, random);
+        const soundId = pickSound(settings.soundIds, focused, previousCalloutId, random);
         cue('callout', at, soundId);
         previousCalloutId = soundId;
       }
@@ -163,13 +218,67 @@ function intervalSwitches(work: TimerPhase, intervalSeconds: number): number[] {
   return Array.from({ length: count - 1 }, (_, i) => work.start + (i + 1) * intervalSeconds);
 }
 
-/** Random pick that avoids calling the same sound twice in a row when there's a choice. */
+/** What is said during a round, and when. */
+function roundInfo(
+  work: TimerPhase,
+  settings: TimerSettings,
+  switches: readonly number[],
+): { readonly at: number; readonly sounds: readonly [string, string?] }[] {
+  const info: { at: number; sounds: readonly [string, string?] }[] = [];
+  const countdownStart = work.end - settings.countdownSeconds;
+  const start = work.start + AFTER_BELL_SECONDS;
+  // "Round 1 of 1" says nothing.
+  if (
+    settings.announceRounds &&
+    settings.rounds > 1 &&
+    start + ANNOUNCEMENT_SECONDS <= countdownStart
+  ) {
+    const [first, next] = roundSoundIds(work.round, settings.rounds);
+    info.push({ at: start, sounds: [first, next] });
+  }
+  if (settings.announceHalfway && settings.workSeconds >= MIN_HALFWAY_ROUND_SECONDS) {
+    const middle = (work.start + work.end) / 2;
+    // With an even number of intervals, one of them ends in the middle, with its own signal.
+    const at = switches.includes(middle) ? middle + AFTER_BELL_SECONDS : middle;
+    if (at + ANNOUNCEMENT_SECONDS <= countdownStart) {
+      info.push({ at, sounds: [HALFWAY_SOUND_ID] });
+    }
+  }
+  return info;
+}
+
+/** What callout gaps are multiplied with at a certain time; smaller is faster. */
+function gapFactor(settings: TimerSettings, work: TimerPhase, at: number): number {
+  let factor = 1;
+  if (settings.fasterRounds && settings.rounds > 1) {
+    factor *= 1 - SPEED_UP * ((work.round - 1) / (settings.rounds - 1));
+  }
+  if (settings.finalSprint) {
+    const sprintSeconds = Math.min(SPRINT_SECONDS, settings.workSeconds / 2);
+    if (at >= work.end - sprintSeconds) {
+      factor *= SPEED_UP;
+    }
+  }
+  return factor;
+}
+
+/**
+ * Random pick that avoids calling the same sound twice in a row when there's a choice. Focused
+ * sounds may repeat, or with few sounds they couldn't come up more often.
+ */
 function pickSound(
   ids: readonly string[],
+  focused: readonly string[],
   previous: string | undefined,
   random: () => number,
 ): string {
-  const candidates = ids.length > 1 ? ids.filter((id) => id !== previous) : ids;
+  const candidates = ids.flatMap((id) =>
+    focused.includes(id)
+      ? Array.from({ length: FOCUS_WEIGHT }, () => id)
+      : id !== previous || ids.length === 1
+        ? [id]
+        : [],
+  );
   return candidates[Math.min(candidates.length - 1, Math.floor(random() * candidates.length))];
 }
 

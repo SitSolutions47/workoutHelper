@@ -1,5 +1,12 @@
 const decimal = (value: number) => value.toLocaleString('de-DE', { maximumFractionDigits: 1 });
 
+interface BackupCounts {
+  readonly favorites: number;
+  readonly workouts: number;
+  readonly trainings: number;
+  readonly ownSounds: number;
+}
+
 /** German is the source language: its shape defines the {@link Translations} type. */
 export const de = {
   app: {
@@ -69,6 +76,8 @@ export const de = {
     logEntry: 'Training',
     sounds: 'Eigene Sounds',
     import: 'Empfangen',
+    templates: 'Fertige Workouts',
+    backup: 'Backup',
   },
   nav: {
     label: 'Hauptnavigation',
@@ -76,6 +85,7 @@ export const de = {
     workouts: 'Workouts',
     log: 'Protokoll',
     settings: 'Einstellungen',
+    updateReady: 'Update bereit',
   },
   home: {
     quickStart: 'Schnellstart',
@@ -96,7 +106,10 @@ export const de = {
     language: 'Sprache',
     languageHint: 'Ansagen im Timer werden in der gewählten Sprache abgespielt.',
     volume: 'Lautstärke',
-    volumeLabel: 'App-Lautstärke',
+    volumeLabels: {
+      callouts: 'Ansagen',
+      signals: 'Glocken & Signale',
+    },
     volumeText: (percent: number) => `${percent} Prozent`,
     volumeHint:
       'Gilt zusätzlich zur Gerätelautstärke. Über 100\u00a0% klingen Sounds lauter, aber etwas gepresster.',
@@ -109,6 +122,8 @@ export const de = {
     },
     update: 'App-Version',
     updateButton: 'Nach Update suchen',
+    updateReady: 'Eine neue Version ist bereit.',
+    updateNow: 'Aktualisieren',
     updateStatus: {
       idle: '',
       checking: 'Suche nach Update …',
@@ -159,7 +174,13 @@ export const de = {
       'Schalte Ansagen ein, um in den Runden zufällig Schläge, Kombinationen oder Kommandos zu hören.',
     minGap: 'Mindestabstand',
     maxGap: 'Höchstabstand',
-    signalsSection: 'Signale',
+    focus: 'Öfter ansagen',
+    focusHint:
+      'Diese Ansagen kommen etwa dreimal so oft wie die anderen. Wähle nur einige aus, sonst ändert sich nichts.',
+    fasterRounds: 'Von Runde zu Runde schneller',
+    finalSprint: 'Schneller in den letzten 30 Sekunden',
+    fasterHint: 'Die Ansagen kommen nach und nach bis zu doppelt so schnell.',
+    signalsSection: 'Signale & Rundeninfo',
     signals: {
       roundStart: 'Rundenstart',
       interval: 'Intervallwechsel',
@@ -167,8 +188,17 @@ export const de = {
       roundEnd: 'Rundenende',
       finish: 'Trainingsende',
     },
+    roundInfo: 'Rundeninfo',
+    announceRounds: 'Runden ansagen',
+    announceHalfway: 'Halbzeit jeder Runde ansagen',
+    roundInfoHint: 'Zum Beispiel „Runde 3 von 6“, „Letzte Runde“ oder „Halbzeit“.',
     total: (duration: string) => `Gesamt ${duration}`,
     saveFavorite: 'Favorit',
+    changed: 'Geändert',
+    saveChanges: 'Änderungen speichern',
+    updateFavorite: (name: string) => `In „${name}“ speichern`,
+    saveAsNew: 'Als neuen Favorit speichern',
+    favoriteUpdated: (name: string) => `„${name}“ aktualisiert.`,
     start: 'Start',
     favoriteSaved: (name: string) => `„${name}“ als Favorit gespeichert.`,
   },
@@ -227,6 +257,7 @@ export const de = {
     lastPart: 'Letzter Teil',
     skipPart: 'Nächster Teil',
     workoutFinished: 'Workout komplett.',
+    largeDisplay: 'Großanzeige',
     saved: 'Im Protokoll gespeichert.',
     savedAction: 'Notiz',
   },
@@ -359,7 +390,6 @@ export const de = {
     intro:
       'Stell dir ein ganzes Training zusammen: mehrere Timer und Pausen nacheinander, mit Titeln, Notizen und Ansagen.',
     create: 'Neues Workout',
-    example: 'Beispiel ansehen',
     defaultName: 'Mein Workout',
     copyName: (name: string) => `${name} (Kopie)`,
     summary: (parts: number, rounds: number, duration: string) =>
@@ -389,12 +419,34 @@ export const de = {
     deleteWorkout: 'Workout löschen',
     duplicateWorkout: 'Workout duplizieren',
     breakTitle: 'Pause',
-    exampleTitles: {
-      name: 'Boxtraining',
-      warmUp: 'Warm-up',
-      technique: 'Technik-Teil',
-      heavyBag: 'Sandsack',
-      coolDown: 'Cool-down',
+  },
+  templates: {
+    heading: 'Fertige Workouts',
+    hint: 'Starte direkt oder übernimm ein Workout, um es anzupassen.',
+    adapt: 'Übernehmen',
+    adaptLabel: (name: string) => `${name} übernehmen`,
+    startLabel: (name: string) => `Start: ${name}`,
+    items: {
+      beginner: {
+        name: 'Einstieg',
+        description: 'Kurze Runden von 2 Minuten zum Reinkommen, mit Schattenboxen und Sandsack.',
+      },
+      boxing: {
+        name: 'Boxtraining',
+        description: 'Ausgewogenes Training mit Technik und Sandsack.',
+      },
+      amateur: {
+        name: 'Amateur 3 × 3',
+        description: 'Drei Runden zu 3 Minuten wie im Amateurkampf.',
+      },
+      pro: {
+        name: 'Profi 12 × 3',
+        description: 'Die volle Distanz: zwölf Runden zu 3 Minuten.',
+      },
+      tabata: {
+        name: 'Tabata',
+        description: 'Zwei Blöcke mit je 8 × 20 Sekunden Vollgas und 10 Sekunden Pause.',
+      },
     },
   },
   step: {
@@ -445,6 +497,40 @@ export const de = {
     addDetail: 'Angabe hinzufügen',
     removeDetail: (label: string) => `Angabe ${label} entfernen`,
     deleteEntry: 'Training löschen',
+  },
+  backup: {
+    heading: 'Backup',
+    summary: 'Alles in einer Datei sichern oder wiederherstellen',
+    saveHeading: 'Sichern',
+    saveIntro:
+      'Deine Daten liegen nur auf diesem Gerät. Die Datei enthält alles: Favoriten, Workouts, Protokoll, eigene Sounds und Einstellungen.',
+    contents: ({ favorites, workouts, trainings, ownSounds }: BackupCounts) =>
+      [
+        favorites === 1 ? '1 Favorit' : `${favorites} Favoriten`,
+        workouts === 1 ? '1 Workout' : `${workouts} Workouts`,
+        trainings === 1 ? '1 Training' : `${trainings} Trainings`,
+        ownSounds === 1 ? '1 eigener Sound' : `${ownSounds} eigene Sounds`,
+      ].join(' · '),
+    onlySettings: 'Nur Einstellungen',
+    save: 'Als Datei speichern',
+    share: 'Teilen …',
+    saveHint:
+      'Bewahre die Datei auch außerhalb dieses Geräts auf, zum Beispiel in der Cloud. Auf dem iPhone: „Teilen …“, dann „In Dateien sichern“.',
+    unprotected:
+      'Dein Browser darf die Daten löschen, wenn der Speicher knapp wird. Installiere die App, damit das seltener passiert.',
+    shareFailed: 'Das Teilen hat nicht geklappt. Speichere die Datei stattdessen.',
+    restoreHeading: 'Wiederherstellen',
+    restoreIntro: 'Öffne eine Backup-Datei. Bevor etwas geändert wird, siehst du, was darin ist.',
+    choose: 'Backup öffnen',
+    invalid: 'Das ist kein Backup dieser App.',
+    newer:
+      'Das Backup stammt aus einer neueren Version der App. Aktualisiere sie in den Einstellungen.',
+    found: (date: string) => `Backup vom ${date}`,
+    replaces: (contents: string) => `Das ersetzt alles auf diesem Gerät: ${contents}`,
+    restore: 'Wiederherstellen',
+    restoreFailed:
+      'Das hat nicht geklappt, vermutlich fehlt Speicherplatz. Es wurde nichts geändert.',
+    restored: 'Backup wiederhergestellt.',
   },
   ownSounds: {
     heading: 'Eigene Sounds',

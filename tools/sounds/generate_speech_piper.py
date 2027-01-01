@@ -1,5 +1,7 @@
 """Generates the spoken callouts from `spoken-words.json` offline, with Piper voices.
 
+The round announcements ("Round 3" + "of 6") aren't in that file, since they are only numbers.
+
 Needs `pip install "sherpa-onnx<2" numpy`, ffmpeg, and the two voices unpacked next to each other:
 https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models (vits-piper-<voice>.tar.bz2)
 
@@ -24,6 +26,8 @@ SPEED = {"de": 0.92, "en": 0.98}
 # Called out in the middle of a round, so they get more emphasis.
 EMPHASIZED = {"punches", "defense", "footwork", "commands"}
 
+MAX_ROUNDS = 30
+
 DIGITS = {
     "de": ["null", "eins", "zwei", "drei", "vier", "fünf", "sechs"],
     "en": ["zero", "one", "two", "three", "four", "five", "six"],
@@ -37,9 +41,22 @@ GERMAN_SPELLING = [
 ]
 
 
+def load_words():
+    """All words as {category: [[name, german, english], ...]}."""
+    words = json.load(open(WORDS, encoding="utf-8"))
+    # The last round has its own announcement, so neither piece needs every number.
+    words["rounds"] = [
+        *([f"round-{n}", f"Runde {n}", f"Round {n}"] for n in range(1, MAX_ROUNDS)),
+        *([f"of-{n}", f"von {n}", f"of {n}"] for n in range(2, MAX_ROUNDS + 1)),
+    ]
+    return words
+
+
 def spoken_text(label, language, emphasized):
     if re.fullmatch(r"[\d-]+", label):
         return ", ".join(DIGITS[language][int(digit)] for digit in label.split("-")) + "."
+    if re.fullmatch(r"(Runde|Round) \d+", label):
+        return label + ","  # The voice stays up, because "of 6" follows.
     if language == "de":
         for word, spelling in GERMAN_SPELLING:
             label = label.replace(word, spelling)
@@ -79,17 +96,17 @@ def main():
     parser.add_argument("--out", required=True)
     parser.add_argument("--language", choices=VOICES)
     parser.add_argument("--en-voice", default=VOICES["en"])
-    parser.add_argument("--only")
+    parser.add_argument("--only", help="a category, or a word like combos.jab-cross")
     args = parser.parse_args()
 
-    words = json.load(open(WORDS, encoding="utf-8"))
+    words = load_words()
     jobs = []
     for language in [args.language] if args.language else VOICES:
         voice = args.en_voice if language == "en" else VOICES[language]
         tts = load_voice(args.voices, voice)
         for category, entries in words.items():
             for name, german, english in entries:
-                if args.only and args.only != f"{category}.{name}":
+                if args.only and args.only not in (category, f"{category}.{name}"):
                     continue
                 text = spoken_text(
                     german if language == "de" else english, language, category in EMPHASIZED

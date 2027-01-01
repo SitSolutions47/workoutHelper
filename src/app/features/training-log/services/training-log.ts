@@ -2,9 +2,10 @@ import { Service, computed, effect, inject, signal } from '@angular/core';
 import { createId } from '../../../core/id/create-id';
 import { LocalStorage } from '../../../core/storage/local-storage';
 import { parseList } from '../../../core/storage/parse';
+import { StorageProtection } from '../../../core/storage/storage-protection';
 import { LogEntry, parseLogEntry } from '../model/log-entry';
 
-const LOG_KEY = 'training-log.v1';
+export const LOG_KEY = 'training-log.v1';
 
 /** Shorter ones are trying out a timer, not training. */
 const MIN_RECORDED_SECONDS = 30;
@@ -13,6 +14,7 @@ const MIN_RECORDED_SECONDS = 30;
 @Service()
 export class TrainingLog {
   private readonly storage = inject(LocalStorage);
+  private readonly protection = inject(StorageProtection);
 
   private readonly _entries = signal(parseList(this.storage.read(LOG_KEY), parseLogEntry));
   readonly entries = this._entries.asReadonly();
@@ -55,6 +57,7 @@ export class TrainingLog {
   add(entry: Omit<LogEntry, 'id'>): LogEntry {
     const added: LogEntry = { ...entry, id: createId() };
     this._entries.update((entries) => [added, ...entries]);
+    this.protection.request();
     return added;
   }
 

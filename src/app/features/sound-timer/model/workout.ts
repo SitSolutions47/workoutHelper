@@ -211,33 +211,3 @@ function parseStep(value: unknown): WorkoutStep | undefined {
     countdownSeconds: Math.round(countdown ?? 0),
   };
 }
-
-/** A complete boxing session to start from; `titles` are in the user's language. */
-export function exampleWorkout(titles: {
-  readonly name: string;
-  readonly warmUp: string;
-  readonly technique: string;
-  readonly heavyBag: string;
-  readonly coolDown: string;
-}): Workout {
-  const rounds = (count: number, workSeconds: number, breakSeconds: number): TimerSettings => ({
-    ...DEFAULT_TIMER_SETTINGS,
-    rounds: count,
-    workSeconds,
-    breakSeconds,
-  });
-  return {
-    id: createId(),
-    name: titles.name,
-    description: '',
-    steps: [
-      createTimerStep(titles.warmUp, rounds(1, 300, 0), 'sections.warm-up'),
-      createBreakStep(60),
-      createTimerStep(titles.technique, rounds(3, 180, 60), 'sections.technique'),
-      createBreakStep(180),
-      createTimerStep(titles.heavyBag, rounds(4, 180, 60), 'sections.heavy-bag'),
-      createBreakStep(60, 'breaks.gloves-off'),
-      createTimerStep(titles.coolDown, rounds(1, 300, 0), 'sections.cool-down'),
-    ],
-  };
-}

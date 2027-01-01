@@ -16,6 +16,8 @@ const settings: TimerSettings = {
   intervalSeconds: 30,
   calloutsEnabled: true,
   soundIds: ['numbers.1', 'colors.red'],
+  focusIds: ['colors.red'],
+  announceRounds: true,
   signals: { ...DEFAULT_TIMER_SETTINGS.signals, finish: 'signals.whistle' },
 };
 const timer: SharedItem = { kind: 'timer', name: 'Sparring', description: 'Hart', settings };
@@ -106,6 +108,7 @@ describe('Sharing', () => {
       settings: {
         ...settings,
         soundIds: ['numbers.1', 'own.x'],
+        focusIds: ['own.x'],
         signals: { ...settings.signals, finish: 'own.x' },
       },
     };
@@ -115,6 +118,7 @@ describe('Sharing', () => {
 
     const received = TestBed.inject(Favorites).all()[0].settings;
     expect(received.soundIds).toEqual(['numbers.1']);
+    expect(received.focusIds).toEqual([]);
     expect(received.signals.finish).toBe('none');
   });
 

@@ -1,8 +1,17 @@
 import { ActivatedRouteSnapshot, NavigationEnd, Router, RouterOutlet } from '@angular/router';
-import { DOCUMENT, Component, Injector, afterNextRender, inject, signal } from '@angular/core';
+import {
+  DOCUMENT,
+  Component,
+  Injector,
+  afterNextRender,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { I18n } from './core/i18n/i18n';
+import { RestoreNotice } from './core/storage/restore-notice';
 import { Toaster } from './core/toast/toaster';
 import { AppUpdate } from './core/update/app-update';
 import { BottomNav } from './shared/bottom-nav/bottom-nav';
@@ -23,13 +32,17 @@ export class App {
   /** Only the start pages of the main areas have the navigation, see their route data. */
   protected readonly showNav = signal(false);
 
+  private readonly appUpdate = inject(AppUpdate);
+  private readonly toaster = inject(Toaster);
+  private readonly t = inject(I18n).t;
+
   constructor() {
     const document = inject(DOCUMENT);
     const injector = inject(Injector);
     const router = inject(Router);
-    const updateResult = inject(AppUpdate).takeResult();
-    const toaster = inject(Toaster);
-    const t = inject(I18n).t;
+    const updateResult = this.appUpdate.takeResult();
+    const wasRestored = inject(RestoreNotice).take();
+    const { toaster, t } = this;
     let isFirstPage = true;
     router.events
       .pipe(
@@ -44,6 +57,8 @@ export class App {
         }
         if (isFirstPage && updateResult) {
           toaster.show({ message: t().settings.updateStatus[updateResult] });
+        } else if (isFirstPage && wasRestored) {
+          toaster.show({ message: t().backup.restored });
         }
         isFirstPage = false;
       });
@@ -54,6 +69,24 @@ export class App {
         .then(({ SoundDownloads }) => injector.get(SoundDownloads).start())
         .catch(() => undefined);
     });
+
+    const offer = effect(() => {
+      // Never during a training or while setting one up, and not in place of another message.
+      if (this.appUpdate.isReady() && this.showNav() && !toaster.toast()) {
+        offer.destroy();
+        toaster.show({
+          message: t().settings.updateReady,
+          action: { label: t().settings.updateNow, run: () => void this.update() },
+        });
+      }
+    });
+  }
+
+  private async update(): Promise<void> {
+    await this.appUpdate.update();
+    if (this.appUpdate.status() === 'failed') {
+      this.toaster.show({ message: this.t().settings.updateStatus.failed });
+    }
   }
 }
 

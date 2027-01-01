@@ -2,7 +2,7 @@ import { DOCUMENT, Service, inject } from '@angular/core';
 import { loudnessGain } from './loudness';
 import { createOutputStage } from './output-stage';
 import { ToneName, playTone } from './tone-synth';
-import { Volume } from './volume';
+import { SoundChannel, Volume } from './volume';
 
 /** What to play when a sound's file is missing or can't be decoded. */
 export type SoundFallback =
@@ -19,6 +19,8 @@ export interface PlayableSound {
 
 /** How long a workout start waits for sound files; fallbacks stand in for ones still loading. */
 const PRELOAD_TIMEOUT_MS = 1500;
+/** How long allowed audio takes to start at most, e.g. with Bluetooth headphones. */
+const AUDIO_START_TIMEOUT_MS = 600;
 
 interface LoadedSound {
   readonly buffer: AudioBuffer;
@@ -38,7 +40,7 @@ export class SoundPlayer {
   private readonly volume = inject(Volume);
 
   private context: AudioContext | undefined;
-  /** Everything is played through this node; its gain is the app volume. */
+  /** Everything is played through this node. */
   private output: GainNode | undefined;
   /** Decoded files by URL; `null` marks a URL without a usable file, so its fallback is used. */
   private readonly sounds = new Map<string, LoadedSound | null>();
@@ -86,22 +88,46 @@ export class SoundPlayer {
     }
   }
 
-  play(sound: PlayableSound): void {
-    if (this.output) {
-      this.output.gain.value = this.volume.percent() / 100;
+  /**
+   * Whether audio can be heard without a tap before it. Browsers allow that for installed apps,
+   * but not all of them do.
+   */
+  async isAudible(): Promise<boolean> {
+    const context = this.context;
+    if (context && context.state !== 'running') {
+      await Promise.race([
+        context.resume().catch(() => undefined),
+        new Promise((resolve) => setTimeout(resolve, AUDIO_START_TIMEOUT_MS)),
+      ]);
     }
-    const loaded = this.sounds.get(sound.url);
-    if (loaded && this.context && this.output) {
-      const source = this.context.createBufferSource();
-      source.buffer = loaded.buffer;
-      const gain = this.context.createGain();
-      gain.gain.value = loaded.gain;
-      source.connect(gain).connect(this.output);
+    return context?.state === 'running';
+  }
+
+  play(sound: PlayableSound, channel: SoundChannel): void {
+    this.playSequence([sound], channel);
+  }
+
+  /** Plays sounds one right after the other, like the words of a sentence. */
+  playSequence(sounds: readonly PlayableSound[], channel: SoundChannel): void {
+    const { context, output } = this;
+    const loaded = sounds.map((sound) => this.sounds.get(sound.url)).filter((sound) => !!sound);
+    if (!context || !output || loaded.length < sounds.length) {
+      for (const { fallback } of sounds) {
+        this.playFallback(fallback, channel);
+      }
+      return;
+    }
+    let startAt = context.currentTime;
+    for (const sound of loaded) {
+      const source = context.createBufferSource();
+      source.buffer = sound.buffer;
+      const gain = context.createGain();
+      gain.gain.value = sound.gain * this.gainOf(channel);
+      source.connect(gain).connect(output);
       source.onended = () => this.playing.delete(source);
       this.playing.add(source);
-      source.start();
-    } else {
-      this.playFallback(sound.fallback);
+      source.start(startAt);
+      startAt += sound.buffer.duration;
     }
   }
 
@@ -146,8 +172,12 @@ export class SoundPlayer {
     return pending;
   }
 
+  private gainOf(channel: SoundChannel): number {
+    return this.volume.percent(channel) / 100;
+  }
+
   /** Speaks `text` with the device's speech synthesis, in the given BCP 47 locale. */
-  speak(text: string, locale: string): void {
+  speak(text: string, locale: string, channel: SoundChannel = 'callouts'): void {
     if (!this.window || !('speechSynthesis' in this.window)) {
       return;
     }
@@ -156,7 +186,7 @@ export class SoundPlayer {
     utterance.lang = locale;
     utterance.rate = 1.1;
     // Speech synthesis can't be boosted past the device volume.
-    utterance.volume = Math.min(1, this.volume.percent() / 100);
+    utterance.volume = Math.min(1, this.gainOf(channel));
     // Some Android browsers ignore `lang` unless a matching voice is set explicitly.
     const language = locale.split('-')[0];
     const voice = speech.getVoices().find((v) => v.lang.toLowerCase().startsWith(language));
@@ -166,14 +196,15 @@ export class SoundPlayer {
     speech.speak(utterance);
   }
 
-  private playFallback(fallback: SoundFallback): void {
-    if (fallback.kind === 'tone') {
-      if (this.context && this.output) {
-        playTone(this.context, this.output, fallback.tone);
-      }
-      return;
+  private playFallback(fallback: SoundFallback, channel: SoundChannel): void {
+    if (fallback.kind === 'speech') {
+      this.speak(fallback.text, fallback.locale, channel);
+    } else if (this.context && this.output) {
+      const gain = this.context.createGain();
+      gain.gain.value = this.gainOf(channel);
+      gain.connect(this.output);
+      playTone(this.context, gain, fallback.tone);
     }
-    this.speak(fallback.text, fallback.locale);
   }
 }
 

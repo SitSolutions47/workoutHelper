@@ -119,7 +119,10 @@ export class SoundSelect implements FormValueControl<string> {
   });
 
   protected preview(): void {
-    this.library.preview(this.previewId());
+    this.library.preview(
+      this.previewId(),
+      this.purpose() === 'announcement' ? 'callouts' : 'signals',
+    );
   }
 
   /** Spoken countdowns are previewed with the number heard first in a 3-second countdown. */

@@ -69,6 +69,8 @@ export const en: Translations = {
     logEntry: 'Training',
     sounds: 'Your sounds',
     import: 'Receive',
+    templates: 'Ready-made workouts',
+    backup: 'Backup',
   },
   nav: {
     label: 'Main navigation',
@@ -76,6 +78,7 @@ export const en: Translations = {
     workouts: 'Workouts',
     log: 'Log',
     settings: 'Settings',
+    updateReady: 'update ready',
   },
   home: {
     quickStart: 'Quick start',
@@ -96,7 +99,10 @@ export const en: Translations = {
     language: 'Language',
     languageHint: 'Timer callouts are played in the selected language.',
     volume: 'Volume',
-    volumeLabel: 'App volume',
+    volumeLabels: {
+      callouts: 'Callouts',
+      signals: 'Bells & signals',
+    },
     volumeText: (percent: number) => `${percent} percent`,
     volumeHint:
       'Applies on top of the device volume. Above 100% sounds get louder but slightly compressed.',
@@ -109,6 +115,8 @@ export const en: Translations = {
     },
     update: 'App version',
     updateButton: 'Check for updates',
+    updateReady: 'A new version is ready.',
+    updateNow: 'Update',
     updateStatus: {
       idle: '',
       checking: 'Checking for updates …',
@@ -157,7 +165,13 @@ export const en: Translations = {
       'Turn on callouts to hear random punches, combinations or commands during the rounds.',
     minGap: 'Minimum gap',
     maxGap: 'Maximum gap',
-    signalsSection: 'Signals',
+    focus: 'Call more often',
+    focusHint:
+      'These callouts come up about three times as often as the others. Pick only some of them, or nothing changes.',
+    fasterRounds: 'Faster from round to round',
+    finalSprint: 'Faster in the last 30 seconds',
+    fasterHint: 'Callouts gradually come up to twice as fast.',
+    signalsSection: 'Signals & round info',
     signals: {
       roundStart: 'Round start',
       interval: 'Interval switch',
@@ -165,8 +179,17 @@ export const en: Translations = {
       roundEnd: 'Round end',
       finish: 'Workout end',
     },
+    roundInfo: 'Round info',
+    announceRounds: 'Announce rounds',
+    announceHalfway: 'Announce the middle of each round',
+    roundInfoHint: 'For example “Round 3 of 6”, “Last round” or “Halfway there”.',
     total: (duration: string) => `Total ${duration}`,
     saveFavorite: 'Favorite',
+    changed: 'Changed',
+    saveChanges: 'Save changes',
+    updateFavorite: (name: string) => `Save to “${name}”`,
+    saveAsNew: 'Save as a new favorite',
+    favoriteUpdated: (name: string) => `“${name}” updated.`,
     start: 'Start',
     favoriteSaved: (name: string) => `Saved “${name}” as a favorite.`,
   },
@@ -225,6 +248,7 @@ export const en: Translations = {
     lastPart: 'Last part',
     skipPart: 'Next part',
     workoutFinished: 'Workout complete.',
+    largeDisplay: 'Large display',
     saved: 'Saved to your log.',
     savedAction: 'Note',
   },
@@ -359,7 +383,6 @@ export const en: Translations = {
     intro:
       'Put together a whole training session: several timers and breaks in a row, with titles, notes and announcements.',
     create: 'New workout',
-    example: 'View an example',
     defaultName: 'My workout',
     copyName: (name) => `${name} (copy)`,
     summary: (parts, rounds, duration) =>
@@ -388,13 +411,6 @@ export const en: Translations = {
     deleteWorkout: 'Delete workout',
     duplicateWorkout: 'Duplicate workout',
     breakTitle: 'Break',
-    exampleTitles: {
-      name: 'Boxing session',
-      warmUp: 'Warm-up',
-      technique: 'Technique',
-      heavyBag: 'Heavy bag',
-      coolDown: 'Cool-down',
-    },
   },
   step: {
     titleLabel: 'Title (optional)',
@@ -444,6 +460,67 @@ export const en: Translations = {
     addDetail: 'Add detail',
     removeDetail: (label) => `Remove detail ${label}`,
     deleteEntry: 'Delete training',
+  },
+  backup: {
+    heading: 'Backup',
+    summary: 'Save everything to a file, or restore it',
+    saveHeading: 'Save',
+    saveIntro:
+      'Your data only exists on this device. The file contains everything: favorites, workouts, log, your own sounds and settings.',
+    contents: ({ favorites, workouts, trainings, ownSounds }) =>
+      [
+        favorites === 1 ? '1 favorite' : `${favorites} favorites`,
+        workouts === 1 ? '1 workout' : `${workouts} workouts`,
+        trainings === 1 ? '1 training' : `${trainings} trainings`,
+        ownSounds === 1 ? '1 own sound' : `${ownSounds} own sounds`,
+      ].join(' · '),
+    onlySettings: 'Settings only',
+    save: 'Save as a file',
+    share: 'Share …',
+    saveHint:
+      'Keep the file somewhere else too, for example in the cloud. On an iPhone: “Share …”, then “Save to Files”.',
+    unprotected:
+      'Your browser may delete the data when storage runs low. Install the app to make that less likely.',
+    shareFailed: 'Sharing didn’t work. Save the file instead.',
+    restoreHeading: 'Restore',
+    restoreIntro: 'Open a backup file. You’ll see what’s in it before anything changes.',
+    choose: 'Open backup',
+    invalid: 'This isn’t a backup of this app.',
+    newer: 'This backup comes from a newer version of the app. Update it in the settings.',
+    found: (date) => `Backup from ${date}`,
+    replaces: (contents) => `This replaces everything on this device: ${contents}`,
+    restore: 'Restore',
+    restoreFailed: 'That didn’t work, probably because storage is full. Nothing was changed.',
+    restored: 'Backup restored.',
+  },
+  templates: {
+    heading: 'Ready-made workouts',
+    hint: 'Start one right away, or add it to your workouts to change it.',
+    adapt: 'Add',
+    adaptLabel: (name) => `Add ${name} to my workouts`,
+    startLabel: (name) => `Start: ${name}`,
+    items: {
+      beginner: {
+        name: 'Getting started',
+        description: 'Short 2-minute rounds of shadow boxing and heavy bag.',
+      },
+      boxing: {
+        name: 'Boxing session',
+        description: 'A balanced session with technique and heavy bag.',
+      },
+      amateur: {
+        name: 'Amateur 3 × 3',
+        description: 'Three 3-minute rounds, like an amateur bout.',
+      },
+      pro: {
+        name: 'Pro 12 × 3',
+        description: 'The full distance: twelve 3-minute rounds.',
+      },
+      tabata: {
+        name: 'Tabata',
+        description: 'Two blocks of 8 × 20 seconds all-out with 10 seconds of rest.',
+      },
+    },
   },
   ownSounds: {
     heading: 'Your sounds',

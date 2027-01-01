@@ -14,6 +14,11 @@ export class AudioStore {
     return value instanceof ArrayBuffer ? value : undefined;
   }
 
+  async keys(): Promise<string[]> {
+    const keys = await this.request('readonly', (store) => store.getAllKeys());
+    return keys.filter((key) => typeof key === 'string');
+  }
+
   /** Rejects when there is no space or storage is turned off, so the user can be told. */
   async write(key: string, data: ArrayBuffer): Promise<void> {
     await this.request('readwrite', (store) => store.put(data, key));

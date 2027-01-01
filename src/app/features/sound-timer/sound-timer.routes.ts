@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { Router, Routes } from '@angular/router';
 import { TimerSession } from './services/timer-session';
+import { TimerStarter } from './services/timer-starter';
 
 export const SOUND_TIMER_ROUTES: Routes = [
   {
@@ -13,6 +14,22 @@ export const SOUND_TIMER_ROUTES: Routes = [
     title: 'order',
     data: { kind: 'timers' },
     loadComponent: () => import('./order-page/order-page').then((m) => m.OrderPage),
+  },
+  {
+    // Opened by the app icon's menu, see `shortcuts` in the web app manifests.
+    path: 'last',
+    title: 'run',
+    canActivate: [
+      () => {
+        const session = inject(TimerSession);
+        const starter = inject(TimerStarter);
+        if (session.status() === 'idle') {
+          starter.prepareLastTimer();
+        }
+        return inject(Router).parseUrl('/timer/run');
+      },
+    ],
+    children: [],
   },
   {
     path: 'run',

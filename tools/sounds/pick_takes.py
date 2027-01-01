@@ -13,7 +13,6 @@ https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models (sherpa-onnx-whisp
 import argparse
 import difflib
 import itertools
-import json
 import os
 import re
 import wave
@@ -21,7 +20,9 @@ import wave
 import numpy as np
 import sherpa_onnx
 
-from generate_speech_piper import EMPHASIZED, VOICES, WORDS, load_voice, spoken_text, write_wav
+from generate_speech_piper import (
+    EMPHASIZED, VOICES, load_voice, load_words, spoken_text, write_wav,
+)
 
 GOOD = 0.8
 SPEEDS = (0.92, 0.85, 1.0)
@@ -75,7 +76,7 @@ def main():
     language = args.language
 
     recognizer = load_recognizer(args.voices, language)
-    words = json.load(open(WORDS, encoding="utf-8"))
+    words = load_words()
     entries = [(c, n, de if language == "de" else en) for c, e in words.items() for n, de, en in e]
     weak = []
     for category, name, label in entries[part - 1 :: parts]:

@@ -7,13 +7,15 @@ import {
 import {
   CALLOUT_MARGIN_SECONDS,
   TimerCue,
+  SPRINT_SECONDS,
   buildTimerPlan,
   intervalAt,
   phaseAt,
 } from './timer-plan';
-import { DEFAULT_SIGNALS, TimerSettings } from './timer-settings';
+import { DEFAULT_SIGNALS, DEFAULT_TIMER_SETTINGS, TimerSettings } from './timer-settings';
 
 const BASE: TimerSettings = {
+  ...DEFAULT_TIMER_SETTINGS,
   prepSeconds: 10,
   rounds: 3,
   workSeconds: 180,
@@ -305,5 +307,103 @@ describe('intervalAt', () => {
     expect(intervalAt(plan, phaseAt(plan, 0)!, 0)).toBeUndefined();
     const plain = buildTimerPlan(BASE, () => 0.5);
     expect(intervalAt(plain, phaseAt(plain, 10)!, 10)).toBeUndefined();
+  });
+});
+
+describe('faster callouts', () => {
+  /** The gaps between the callouts of every round. */
+  function gaps(settings: TimerSettings): number[][] {
+    const plan = buildTimerPlan(settings, () => 0.5);
+    return plan.phases
+      .filter((phase) => phase.kind === 'work')
+      .map(({ start, end }) => {
+        const at = times(plan.cues, 'callout').filter((time) => time > start && time < end);
+        return at.map((time, i) => time - (at[i - 1] ?? start));
+      });
+  }
+
+  it('come twice as fast in the last round when they get faster from round to round', () => {
+    const [first, second, last] = gaps({ ...BASE, fasterRounds: true });
+    expect(new Set(first)).toEqual(new Set([7.5]));
+    expect(new Set(second)).toEqual(new Set([5.625]));
+    expect(new Set(last)).toEqual(new Set([3.75]));
+  });
+
+  it('come twice as fast at the end of every round', () => {
+    for (const round of gaps({ ...BASE, finalSprint: true })) {
+      expect(new Set(round)).toEqual(new Set([7.5, 3.75]));
+      const sprint = round.filter((gap) => gap === 3.75);
+      expect(sprint).toHaveLength(Math.floor((SPRINT_SECONDS - CALLOUT_MARGIN_SECONDS) / 3.75));
+    }
+  });
+
+  it('never talk over each other, unless the user asked for an even smaller gap', () => {
+    const fast = { ...BASE, fasterRounds: true, finalSprint: true, intervalSeconds: 0 };
+    const smallest = (minGapSeconds: number, maxGapSeconds: number) =>
+      Math.min(...gaps({ ...fast, minGapSeconds, maxGapSeconds }).flat());
+    expect(smallest(3, 3)).toBe(2);
+    expect(smallest(1, 1)).toBe(1);
+  });
+});
+
+describe('focused callouts', () => {
+  const share = (settings: TimerSettings, id: string) => {
+    let seed = 1;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const callouts = buildTimerPlan({ ...settings, rounds: 30 }, random).cues.filter(
+      (cue) => cue.kind === 'callout',
+    );
+    return callouts.filter((cue) => cue.soundId === id).length / callouts.length;
+  };
+
+  it('come up about three times as often', () => {
+    const soundIds = ['numbers.1', 'numbers.2', 'numbers.3', 'numbers.4', 'numbers.5'];
+    const settings = { ...BASE, soundIds, focusIds: ['numbers.1'] };
+    expect(share(settings, 'numbers.1') / share(settings, 'numbers.2')).toBeGreaterThan(2.5);
+    expect(share(settings, 'numbers.1') / share(settings, 'numbers.2')).toBeLessThan(4.5);
+  });
+
+  it('also come up more often when there are only two', () => {
+    const settings = { ...BASE, soundIds: ['numbers.1', 'numbers.2'], focusIds: ['numbers.1'] };
+    expect(share(settings, 'numbers.1')).toBeGreaterThan(0.7);
+  });
+});
+
+describe('round info', () => {
+  const info = (settings: Partial<TimerSettings>) =>
+    buildTimerPlan({ ...BASE, prepSeconds: 0, ...settings }, () => 0.5)
+      .cues.filter((cue) => cue.kind === 'round-info')
+      .map(({ at, soundId, nextSoundId }) => [at, soundId, nextSoundId].filter(Boolean).join(' '));
+
+  it('announces every round after the bell', () => {
+    expect(info({ announceRounds: true })).toEqual([
+      '1.6 rounds.round-1 rounds.of-3',
+      '241.6 rounds.round-2 rounds.of-3',
+      '481.6 commands.last-round',
+    ]);
+    expect(info({ announceRounds: true, rounds: 1 })).toEqual([]);
+  });
+
+  it('announces the middle, after the signal of an interval that ends there', () => {
+    expect(info({ announceHalfway: true, rounds: 1 })).toEqual(['90 commands.halfway']);
+    expect(info({ announceHalfway: true, rounds: 1, intervalSeconds: 30 })).toEqual([
+      '91.6 commands.halfway',
+    ]);
+  });
+
+  it('leaves out what would collide with the countdown of a short round', () => {
+    const short = { announceRounds: true, announceHalfway: true, workSeconds: 10 };
+    expect(info({ ...short, countdownSeconds: 10 })).toEqual([]);
+    expect(info({ ...short, countdownSeconds: 3, rounds: 2 })).toHaveLength(2);
+  });
+
+  it('keeps callouts away from it', () => {
+    const settings = { ...BASE, announceRounds: true, announceHalfway: true, minGapSeconds: 1 };
+    const plan = buildTimerPlan({ ...settings, maxGapSeconds: 1 }, () => 0.5);
+    const callouts = times(plan.cues, 'callout');
+    expect(callouts.length).toBeGreaterThan(300);
+    for (const at of times(plan.cues, 'round-info')) {
+      expect(callouts.filter((time) => time > at - 2 && time < at + 3)).toEqual([]);
+    }
   });
 });

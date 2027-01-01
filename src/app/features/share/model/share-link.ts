@@ -1,3 +1,5 @@
+import { fromBase64, toBase64 } from '../../../core/files/base64';
+
 /** Marks the shared data in a link: `…/workoutHelper/#share=<data>`. */
 export const SHARE_PARAMETER = 'share=';
 
@@ -27,19 +29,6 @@ export function dataFromLink(link: string): string | undefined {
   const start = link.indexOf(`#${SHARE_PARAMETER}`);
   const data = start < 0 ? '' : link.slice(start + SHARE_PARAMETER.length + 1).trim();
   return data === '' ? undefined : data;
-}
-
-export function toBase64(data: Uint8Array): string {
-  let binary = '';
-  // In slices: too many arguments at once overflow the stack.
-  for (let i = 0; i < data.length; i += 0x8000) {
-    binary += String.fromCharCode(...data.subarray(i, i + 0x8000));
-  }
-  return btoa(binary);
-}
-
-export function fromBase64(text: string): Uint8Array<ArrayBuffer> {
-  return Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
 }
 
 function toBase64Url(data: Uint8Array): string {

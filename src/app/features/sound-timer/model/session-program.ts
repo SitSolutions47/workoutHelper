@@ -1,5 +1,12 @@
 import { NO_SOUND } from '../sounds/sound-catalog';
-import { TimerCue, TimerPlan, buildBreakPlan, buildTimerPlan } from './timer-plan';
+import {
+  AFTER_BELL_SECONDS,
+  ANNOUNCEMENT_SECONDS,
+  TimerCue,
+  TimerPlan,
+  buildBreakPlan,
+  buildTimerPlan,
+} from './timer-plan';
 import { TimerSettings } from './timer-settings';
 import { Workout, WorkoutStep } from './workout';
 
@@ -16,11 +23,6 @@ export interface SessionPart {
   readonly note: string;
   readonly plan: TimerPlan;
 }
-
-/** How long a bell rings before an announcement can be understood. */
-const AFTER_BELL_SECONDS = 1.6;
-/** Random callouts stay silent this long after an announcement begins. */
-const ANNOUNCEMENT_SECONDS = 3;
 
 /** `titleOf` names a step of a workout, also when the user didn't give it a title. */
 export function buildSessionParts(
@@ -53,8 +55,10 @@ function withAnnouncement(plan: TimerPlan, soundId: string, at: number): TimerPl
     return plan;
   }
   const announcement: TimerCue = { kind: 'announcement', at, soundId };
+  // Nothing else is said meanwhile: the title matters more than a callout or "Round 1".
   const cues = plan.cues.filter(
-    (cue) => cue.kind !== 'callout' || cue.at >= at + ANNOUNCEMENT_SECONDS,
+    ({ kind, at: cueAt }) =>
+      (kind !== 'callout' && kind !== 'round-info') || cueAt >= at + ANNOUNCEMENT_SECONDS,
   );
   return { ...plan, cues: [...cues, announcement].sort((a, b) => a.at - b.at) };
 }

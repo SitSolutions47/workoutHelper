@@ -1,13 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { PlayableSound, SoundPlayer } from '../../../core/audio/sound-player';
+import { SoundChannel } from '../../../core/audio/volume';
 import { ScreenWakeLock } from '../../../core/wake-lock/screen-wake-lock';
-import { DEFAULT_SIGNALS, TimerSettings } from '../model/timer-settings';
+import { DEFAULT_TIMER_SETTINGS, TimerSettings } from '../model/timer-settings';
 import { TrainingLog } from '../../training-log/services/training-log';
 import { Workout, createBreakStep, createTimerStep } from '../model/workout';
 import { TimerSession } from './timer-session';
 
 /** One round, callouts every 2s, so every cue time is predictable. */
 const SETTINGS: TimerSettings = {
+  ...DEFAULT_TIMER_SETTINGS,
   prepSeconds: 0,
   rounds: 1,
   workSeconds: 10,
@@ -18,7 +20,6 @@ const SETTINGS: TimerSettings = {
   minGapSeconds: 2,
   maxGapSeconds: 2,
   soundIds: ['numbers.1'],
-  signals: DEFAULT_SIGNALS,
 };
 
 const TICK_MS = 50;
@@ -26,6 +27,9 @@ const TICK_MS = 50;
 class SoundPlayerStub {
   readonly played: string[] = [];
   readonly spoken: string[] = [];
+  /** What was played together, and how. */
+  readonly channels = new Map<string, SoundChannel>();
+  audible = true;
   unlockCount = 0;
 
   unlock(): void {
@@ -39,8 +43,14 @@ class SoundPlayerStub {
     this.spoken.push(text);
   }
 
-  play(sound: PlayableSound): void {
-    this.played.push(sound.url.replace('sounds/', '').replace('.mp3', ''));
+  async isAudible(): Promise<boolean> {
+    return this.audible;
+  }
+
+  playSequence(sounds: readonly PlayableSound[], channel: SoundChannel): void {
+    const names = sounds.map(({ url }) => url.replace('sounds/', '').replace('.mp3', ''));
+    this.played.push(...names);
+    this.channels.set(names.join('+'), channel);
   }
 }
 
@@ -120,6 +130,41 @@ describe('TimerSession', () => {
     expect(player.played.at(-1)).toBe('bells/round-end');
     expect(session.status()).toBe('finished');
     expect(wakeLock.active).toBe(false);
+  });
+
+  it('uses a separate volume for callouts and bells', () => {
+    advance(2);
+    expect([...player.channels]).toEqual([
+      ['bells/round-start', 'signals'],
+      ['de/numbers/1', 'callouts'],
+    ]);
+  });
+
+  it('says the round in one go', async () => {
+    const settings = { ...SETTINGS, rounds: 2, calloutsEnabled: false, announceRounds: true };
+    await session.start({ kind: 'timer', settings });
+    advance(2);
+    expect(player.channels.get('de/rounds/round-1+de/rounds/of-2')).toBe('callouts');
+    advance(10);
+    expect(player.played.at(-1)).toBe('de/commands/last-round');
+  });
+
+  it('waits for a tap when it was started without one and would stay silent', async () => {
+    player.played.length = 0;
+    player.audible = false;
+    await session.start({ kind: 'timer', settings: SETTINGS }, { fromTap: false });
+    advance(3);
+    expect(session.status()).toBe('paused');
+    expect(player.played).toEqual([]);
+
+    const unlocked = player.unlockCount;
+    session.togglePause();
+    expect(player.unlockCount).toBe(unlocked + 1);
+    expect(player.played).toEqual(['bells/round-start']);
+
+    player.audible = true;
+    await session.start({ kind: 'timer', settings: SETTINGS }, { fromTap: false });
+    expect(session.status()).toBe('running');
   });
 
   it('tracks the remaining time of the current phase', () => {

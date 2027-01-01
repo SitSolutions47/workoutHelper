@@ -17,15 +17,20 @@ combinations, colors, signal tones — so you react instead of anticipating.
 - Rounds, round duration, break, a preparation countdown, intervals within a round, and a countdown
   at the end of each phase
 - Callouts are off by default; once turned on, pick any of about 200 sounds and the random gap
-  between them (e.g. 5–10 s)
-- The last used timer starts with one tap; any configuration can be saved as a named favorite
-- The screen stays awake while a timer runs
+  between them (e.g. 5–10 s). Some of them can come up more often, and they can get faster from round
+  to round or in the last 30 seconds of a round
+- Rounds can be announced: "Round 3 of 6", "Last round", and the middle of each round
+- The last used timer starts with one tap; any configuration can be saved as a named favorite, and a
+  changed favorite can be updated or saved as a new one
+- The screen stays awake while a timer runs. The large display fills it in landscape, to be read from
+  across the gym
 
 ### Workouts
 
 A complete training made of several timers and breaks that run one after another. Each part has a
 title, a note shown while it runs, and an announcement ("Technique", "3 minute break", an own
-sound, or the title read by the device's voice).
+sound, or the title read by the device's voice). Ready-made workouts (getting started, amateur and pro
+distance, Tabata …) can be started right away or added and changed.
 
 ### Menus, order and groups
 
@@ -46,10 +51,17 @@ announcement. The audio is kept in IndexedDB on the device.
 
 ### Sharing
 
-Timers, workouts and whole groups go to another device as a QR code scanned in the app (works offline), as a file
-through the system's share menu (Bluetooth, Quick Share, AirDrop …), or as a link. Files include the
-own sounds that are used; QR codes and links don't. Nothing is uploaded: the link carries the data
-in its fragment.
+Timers, workouts and whole groups go to another device as a QR code scanned in the app (works
+offline), as a file through the system's share menu (Bluetooth, Quick Share, AirDrop …), or as a link.
+Files include the own sounds that are used; QR codes and links don't. Nothing is uploaded: the link
+carries the data in its fragment.
+
+### Backup
+
+Everything lives on the device only. The settings lead to a page that saves all of it — favorites,
+workouts, log, own sounds with their audio, and settings — into one file, and restores it. Restoring
+replaces what is on the device; if it doesn't fit, nothing changes. New stored values are included
+automatically, except for the ones listed as `DEVICE_KEYS` in `features/backup/model/backup.ts`.
 
 ### Active Listener (voice control)
 
@@ -101,13 +113,14 @@ src/app/
   shared/        controls and dialogs used by several features, page header, bottom navigation
   features/
     home/        start page for single timers
-    settings/    language, volume, theme, updates
+    settings/    language, volumes, theme, updates
+    backup/      saving and restoring everything as a file
     sound-timer/ timers and workouts
       model/       settings, workouts, validation, and the pure timer-plan builder
       services/    running session (clock + cues), stored timers and workouts, sound library
       timer-*/     setup and run screens
       grouped-entries/, list-actions/, order-page/  lists with groups, their menus and sorting
-      workout*/, step-editor/  workout list and editor
+      workout*/, step-editor/, templates-page/  workout list, editor and ready-made workouts
       own-sound*/  recording and managing own sounds
       sounds/      the sound catalog
     training-log/ the log and its entries
@@ -124,19 +137,24 @@ keeps the timing logic testable and makes pause, resume and skip trivial.
 
 ## Sounds
 
-`public/sounds/` holds 380 generated mp3 files (~1.5 MB): spoken callouts and announcements per
-language, plus signal tones and the round bells. If a file is missing, the app falls back to the Web Speech API for words
-and synthesized tones for signals, so it still runs. See `tools/sounds/README.md` for the file
-layout and how to regenerate them with a different voice.
+`public/sounds/` holds about 500 generated mp3 files (~2 MB): spoken callouts and announcements per
+language, plus signal tones and the round bells. If a file is missing, the app falls back to the Web
+Speech API for words and synthesized tones for signals, so it still runs. See
+`tools/sounds/README.md` for the file layout and how to regenerate them with a different voice.
 
-Every sound is brought to the same loudness at playback and runs through a soft clipper, so the volume in
-the settings can go up to 200% without harsh clipping (see `core/audio/`).
+Every sound is brought to the same loudness at playback and runs through a soft clipper, so the
+volumes in the settings can go up to 200% without harsh clipping (see `core/audio/`). Callouts and
+bells have separate volumes; what counts is what a sound is used for, not what it is.
 
 ## Notes on mobile behavior
 
 - A service worker stores the app and its sounds on the device, so it starts instantly and works
-  offline. Updates are downloaded in the background and used on the next start; the button in the
-  settings loads them right away. `npm start` doesn't use the service worker.
+  offline. Updates are downloaded in the background; the app then offers to restart with them, except
+  during a training. Otherwise they are used on the next start. `npm start` doesn't use the service
+  worker.
+- On Android, holding the app icon offers to start the last timer or open the workouts or the log
+  (`shortcuts` in the manifests, which can't be translated at runtime). iOS doesn't support this.
+  Without a tap inside the app, the timer waits paused if the browser would keep it silent.
 - Android colors the system navigation bar of an installed app after the web app manifest, not after
   the page. The theme setting therefore switches between three manifests in `public/`; an installed
   app picks up the change with Chrome's periodic manifest check, not immediately.

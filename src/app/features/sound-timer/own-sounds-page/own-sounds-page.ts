@@ -35,7 +35,11 @@ import { OwnSound } from '../sounds/sound-catalog';
         <ul class="list" role="list">
           @for (item of sounds(); track item.sound.id) {
             <li class="entry">
-              <button type="button" class="entry-main" (click)="library.preview(item.sound.id)">
+              <button
+                type="button"
+                class="entry-main"
+                (click)="library.preview(item.sound.id, 'callouts')"
+              >
                 <span class="sound">
                   <app-icon name="volume-up" />
                   <span>

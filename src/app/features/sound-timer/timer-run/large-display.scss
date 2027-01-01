@@ -1,0 +1,194 @@
+// Large display: everything important readable from across the gym, the controls out of the way.
+:host(.large) {
+  .layout {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 1dvh 2vw;
+    max-width: none;
+    height: 100dvh;
+    min-height: 0;
+    padding: calc(2dvh + env(safe-area-inset-top, 0px)) max(2vw, env(safe-area-inset-right, 0px))
+      calc(2dvh + env(safe-area-inset-bottom, 0px)) max(2vw, env(safe-area-inset-left, 0px));
+  }
+
+  .phase {
+    display: flex;
+    flex-wrap: wrap;
+    grid-row: 1;
+    grid-column: 1 / 3;
+    align-items: baseline;
+    gap: 0 3vw;
+    padding-right: 4rem;
+  }
+
+  .parts {
+    flex-basis: 100%;
+    margin-bottom: 1dvh;
+  }
+
+  .part-title,
+  .phase-title,
+  .phase-detail {
+    min-height: 0;
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: min(10dvh, 6.5vw);
+    font-weight: 850;
+    line-height: 1.05;
+  }
+
+  .phase-detail {
+    font-weight: 650;
+  }
+
+  // "Round" alone says nothing beside "Round 3 of 12", but screen readers need the heading.
+  &.phase-work .phase-title:has(+ .phase-detail:not(:empty)) {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+
+  .clock-area {
+    --fact-lines: 1;
+
+    grid-row: 2;
+    grid-column: 1 / 3;
+    justify-content: space-evenly;
+    gap: 0;
+    container-type: size;
+
+    // Workouts also show what comes next.
+    &:has(.facts + .facts) {
+      --fact-lines: 2;
+    }
+  }
+
+  // Fills what the strip, the bar and the facts leave.
+  .clock {
+    --fit: calc(96vw / var(--characters) / 0.42);
+    --room: calc(100cqh - 7dvh - var(--fact-lines) * max(1.5rem, 5.25dvh));
+
+    font-size: min(var(--fit), var(--room) / 0.86);
+  }
+
+  .round,
+  .part {
+    height: 1.5dvh;
+  }
+
+  .rounds,
+  .progress {
+    flex-shrink: 0;
+  }
+
+  .progress {
+    height: 3dvh;
+  }
+
+  .facts {
+    font-size: max(1rem, min(3.5dvh, 2.5vw));
+  }
+
+  .middle {
+    grid-row: 3;
+    grid-column: 1;
+    justify-content: center;
+    min-height: 15dvh;
+    overflow: hidden;
+  }
+
+  .note {
+    flex-shrink: 0;
+    font-size: max(1rem, min(4dvh, 3vw));
+  }
+
+  .callout {
+    justify-content: flex-start;
+  }
+
+  .callout-label {
+    font-size: min(16dvh, 11vw);
+    text-align: left;
+  }
+
+  .callout-label--long {
+    font-size: min(10dvh, 6.5vw);
+  }
+
+  .controls {
+    flex-direction: row;
+    flex-wrap: wrap;
+    grid-row: 3;
+    grid-column: 2;
+    align-items: end;
+    justify-content: flex-end;
+    max-width: 60vw;
+  }
+
+  .secondary-controls {
+    flex-wrap: nowrap;
+  }
+
+  .controls > .run-button,
+  .run-button {
+    min-height: 3.25rem;
+    font-size: 1.125rem;
+  }
+}
+
+// Held upright: the width is what limits everything.
+@media (orientation: portrait) {
+  :host(.large) {
+    .middle,
+    .controls {
+      grid-column: 1 / 3;
+    }
+
+    .controls {
+      grid-row: 4;
+      max-width: none;
+    }
+
+    .secondary-controls {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .callout {
+      justify-content: center;
+    }
+
+    .callout-label {
+      font-size: min(16dvh, 20vw);
+      text-align: center;
+    }
+
+    .callout-label--long {
+      font-size: min(10dvh, 12vw);
+    }
+
+    .part-title,
+    .phase-title,
+    .phase-detail {
+      font-size: min(8dvh, 10vw);
+    }
+  }
+}
+
+// Phones in landscape: the controls need to fit into one row.
+@media (orientation: landscape) and (max-height: 31rem) {
+  :host(.large) {
+    .secondary-controls app-icon {
+      display: none;
+    }
+
+    .controls > .run-button,
+    .run-button {
+      min-height: 2.75rem;
+      font-size: 1rem;
+    }
+  }
+}

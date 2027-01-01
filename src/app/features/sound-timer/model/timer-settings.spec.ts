@@ -7,6 +7,7 @@ import {
   TIMER_LIMITS,
   TimerSettings,
   copyTimerSettings,
+  focusedSounds,
   intervalFits,
   intervalOptions,
   parseTimerSettings,
@@ -169,8 +170,27 @@ describe('parseTimerSettings', () => {
       intervalSeconds: 0,
       countdownSeconds: 0,
       calloutsEnabled: true,
+      focusIds: [],
+      fasterRounds: false,
+      finalSprint: false,
+      announceRounds: false,
+      announceHalfway: false,
       signals: DEFAULT_SIGNALS,
     });
+  });
+
+  it('only keeps focused callouts that are selected', () => {
+    const parsed = parseTimerSettings({
+      ...DEFAULT_TIMER_SETTINGS,
+      soundIds: ['numbers.1', 'numbers.2'],
+      focusIds: ['numbers.2', 'numbers.3', 7],
+      fasterRounds: true,
+      finalSprint: 'yes',
+    });
+
+    expect(parsed?.focusIds).toEqual(['numbers.2']);
+    expect(parsed?.fasterRounds).toBe(true);
+    expect(parsed?.finalSprint).toBe(false);
   });
 
   it('drops an interval that no longer fits and unknown signal sounds', () => {
@@ -192,5 +212,26 @@ describe('parseTimerSettings', () => {
     });
 
     expect(parsed?.soundIds).toEqual(['numbers.1']);
+  });
+});
+
+describe('focusedSounds', () => {
+  const settings = (soundIds: string[], focusIds: string[]) => ({
+    ...DEFAULT_TIMER_SETTINGS,
+    soundIds,
+    focusIds,
+  });
+
+  it('ignores a focus on everything or on sounds that are no longer selected', () => {
+    expect(focusedSounds(settings(['a', 'b', 'c'], ['c', 'a', 'x']))).toEqual(['a', 'c']);
+    expect(focusedSounds(settings(['a', 'b'], ['a', 'b']))).toEqual([]);
+    expect(focusedSounds(settings([], ['a']))).toEqual([]);
+  });
+
+  it('decides whether two timers are the same', () => {
+    const plain = settings(['a', 'b'], []);
+    expect(sameTimerSettings(plain, settings(['a', 'b'], ['x']))).toBe(true);
+    expect(sameTimerSettings(plain, settings(['a', 'b'], ['a']))).toBe(false);
+    expect(sameTimerSettings(plain, { ...plain, announceRounds: true })).toBe(false);
   });
 });

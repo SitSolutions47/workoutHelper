@@ -8,6 +8,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { LargeDisplay } from '../../../core/display/large-display';
 import { formatClock } from '../../../core/format/format-clock';
 import { I18n } from '../../../core/i18n/i18n';
 import { BackNavigation } from '../../../core/navigation/back-navigation';
@@ -21,8 +22,8 @@ import { TimerSession } from '../services/timer-session';
   selector: 'app-timer-run',
   imports: [Icon, RouterLink],
   templateUrl: './timer-run.html',
-  styleUrl: './timer-run.scss',
-  host: { '[class]': `'phase-' + phaseKind()` },
+  styleUrls: ['./timer-run.scss', './large-display.scss'],
+  host: { '[class]': `'phase-' + phaseKind()`, '[class.large]': 'display.isOn()' },
 })
 export class TimerRun {
   private readonly i18n = inject(I18n);
@@ -31,6 +32,7 @@ export class TimerRun {
   private readonly router = inject(Router);
   private readonly toaster = inject(Toaster);
   protected readonly session = inject(TimerSession);
+  protected readonly display = inject(LargeDisplay);
   protected readonly t = this.i18n.t;
 
   protected readonly status = this.session.status;
@@ -180,7 +182,11 @@ export class TimerRun {
   private readonly againButton = viewChild<ElementRef<HTMLButtonElement>>('againButton');
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.end());
+    const closeDisplay = this.display.open();
+    inject(DestroyRef).onDestroy(() => {
+      closeDisplay();
+      this.end();
+    });
     // Once finished, the pause button is gone; move focus to the next likely action.
     afterRenderEffect(() => this.againButton()?.nativeElement.focus());
   }

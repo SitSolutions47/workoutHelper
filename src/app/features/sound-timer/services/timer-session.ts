@@ -1,11 +1,12 @@
 import { Service, computed, inject, signal } from '@angular/core';
-import { SoundPlayer } from '../../../core/audio/sound-player';
+import { PlayableSound, SoundPlayer } from '../../../core/audio/sound-player';
+import { SoundChannel } from '../../../core/audio/volume';
 import { I18n } from '../../../core/i18n/i18n';
 import { ScreenWakeLock } from '../../../core/wake-lock/screen-wake-lock';
 import { LogEntry } from '../../training-log/model/log-entry';
 import { TrainingLog } from '../../training-log/services/training-log';
 import { SessionPart, SessionProgram, buildSessionParts } from '../model/session-program';
-import { TimerCue, intervalAt, phaseAt } from '../model/timer-plan';
+import { CueKind, TimerCue, intervalAt, phaseAt } from '../model/timer-plan';
 import { settingsTitle } from '../model/timer-summary';
 import { SPOKEN_TITLE } from '../sounds/sound-catalog';
 import { SoundLibrary } from './sound-library';
@@ -14,6 +15,15 @@ import { StepTitles } from './step-titles';
 const TICK_MS = 50;
 /** Cues overdue by more than this (e.g. after the browser throttled the page) are skipped. */
 const LATE_TOLERANCE_SECONDS = 1.5;
+
+/** Everything else is said, or stands in for something said. */
+const SIGNAL_CUES: readonly CueKind[] = [
+  'round-start',
+  'interval',
+  'countdown',
+  'round-end',
+  'finish',
+];
 
 export type SessionStatus = 'idle' | 'loading' | 'running' | 'paused' | 'finished';
 
@@ -100,9 +110,10 @@ export class TimerSession {
 
   /**
    * Starts a new training. Call this directly from a tap handler: mobile browsers only allow audio
-   * that was unlocked by a user gesture.
+   * that was unlocked by a user gesture. Without one, `fromTap` has to be false: the training then
+   * waits paused if the browser would keep it silent.
    */
-  async start(program: SessionProgram): Promise<void> {
+  async start(program: SessionProgram, { fromTap = true } = {}): Promise<void> {
     this.stop();
     this.player.unlock();
     const runId = this.runId;
@@ -113,9 +124,15 @@ export class TimerSession {
     this._logEntry.set(undefined);
 
     await this.player.preload(this.soundsFor(parts));
-    if (runId === this.runId) {
-      this.startedAt = Date.now();
+    const isAudible = fromTap || (await this.player.isAudible());
+    if (runId !== this.runId) {
+      return;
+    }
+    this.startedAt = Date.now();
+    if (isAudible) {
       this.resume();
+    } else {
+      this._status.set('paused');
     }
   }
 
@@ -154,6 +171,8 @@ export class TimerSession {
     if (this._status() === 'running') {
       this.pause();
     } else {
+      // This tap may be the first one, see `start`.
+      this.player.unlock();
       this.resume();
     }
   }
@@ -266,9 +285,9 @@ export class TimerSession {
         this.player.speak(title, this.i18n.locale());
         continue;
       }
-      const sound = this.library.playable(cue.soundId);
-      if (sound) {
-        this.player.play(sound);
+      const sounds = this.playables(cue);
+      if (sounds.length > 0) {
+        this.player.playSequence(sounds, channelOf(cue));
         this._lastCallout.set(cue.kind === 'callout' ? cue : undefined);
       }
     }
@@ -323,7 +342,17 @@ export class TimerSession {
   }
 
   private soundsFor(parts: readonly SessionPart[]) {
-    const ids = new Set(parts.flatMap((part) => part.plan.cues.map((cue) => cue.soundId)));
-    return [...ids].map((id) => this.library.playable(id)).filter((sound) => sound !== undefined);
+    const sounds = parts.flatMap((part) => part.plan.cues.flatMap((cue) => this.playables(cue)));
+    return [...new Map(sounds.map((sound) => [sound.url, sound])).values()];
   }
+
+  private playables({ soundId, nextSoundId }: TimerCue): PlayableSound[] {
+    return [soundId, nextSoundId]
+      .map((id) => id && this.library.playable(id))
+      .filter((sound) => typeof sound === 'object');
+  }
+}
+
+function channelOf(cue: TimerCue): SoundChannel {
+  return SIGNAL_CUES.includes(cue.kind) ? 'signals' : 'callouts';
 }

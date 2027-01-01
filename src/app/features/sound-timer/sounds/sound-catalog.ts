@@ -24,7 +24,7 @@ export type SoundCategory = CalloutCategory | AnnouncementCategory;
 interface SoundBase {
   /** `<category>.<name>`, stored in saved settings, so don't rename existing ids. */
   readonly id: string;
-  readonly category: SoundCategory | 'bells';
+  readonly category: SoundCategory | 'bells' | 'rounds';
   readonly name: string;
   readonly label: Readonly<Record<Language, string>>;
   /** CSS color shown next to color callouts. */
@@ -60,7 +60,7 @@ export interface SoundGroup<Sound extends SoundDefinition = SoundDefinition> {
 }
 
 function spoken(
-  category: SoundCategory,
+  category: SoundCategory | 'rounds',
   name: string,
   de: string,
   en: string,
@@ -200,6 +200,27 @@ export const ANNOUNCEMENT_SOUND_GROUPS: readonly SoundGroup<BuiltInSound>[] = [
   ...SIGNAL_SOUND_GROUPS,
 ];
 
+/** More rounds than this can't be set, see `TIMER_LIMITS`. */
+const MAX_ROUNDS = 30;
+/** "Round 3" and "of 6", played one after the other. The last round has its own announcement. */
+const ROUND_SOUNDS = [
+  ...Array.from({ length: MAX_ROUNDS - 1 }, (_, i) =>
+    spoken('rounds', `round-${i + 1}`, `Runde ${i + 1}`, `Round ${i + 1}`),
+  ),
+  ...Array.from({ length: MAX_ROUNDS - 1 }, (_, i) =>
+    spoken('rounds', `of-${i + 2}`, `von ${i + 2}`, `of ${i + 2}`),
+  ),
+];
+
+/** What announces a round, in playing order. */
+export function roundSoundIds(round: number, total: number): readonly string[] {
+  return round === total
+    ? ['commands.last-round']
+    : [`rounds.round-${round}`, `rounds.of-${total}`];
+}
+
+export const HALFWAY_SOUND_ID = 'commands.halfway';
+
 const SIGNAL_IDS = groupIds(SIGNAL_SOUND_GROUPS);
 const ANNOUNCEMENT_IDS = groupIds(ANNOUNCEMENT_SOUND_GROUPS);
 
@@ -216,6 +237,7 @@ export const SOUNDS_BY_ID: ReadonlyMap<string, BuiltInSound> = new Map(
     ...ANNOUNCEMENT_SOUND_GROUPS.flatMap((group) => group.sounds),
     ROUND_START_SOUND,
     ROUND_END_SOUND,
+    ...ROUND_SOUNDS,
   ].map((sound) => [sound.id, sound]),
 );
 

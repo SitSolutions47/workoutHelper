@@ -43,6 +43,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/settings/settings').then((m) => m.Settings),
   },
   {
+    path: 'backup',
+    title: 'backup',
+    loadComponent: () =>
+      import('./features/backup/backup-page/backup-page').then((m) => m.BackupPage),
+  },
+  {
     path: 'sounds',
     title: 'sounds',
     loadComponent: () =>

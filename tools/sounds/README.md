@@ -18,6 +18,7 @@ public/sounds/
   de/directions/left.mp3 …      left right up down forward back
   de/<category>/<word>.mp3      the words in spoken-words.json: combos punches defense footwork
                                 commands exercises sections breaks
+  de/rounds/round-1.mp3 …       "Runde 1" … and of-2.mp3 … "von 2" …, played one after the other
   en/…                          the same folders in English
   signals/beep.mp3 …            beep whistle buzzer gong …, see SOUNDS in synth_signals.py
   bells/round-start.mp3         rings at the start of every round
@@ -38,7 +39,8 @@ python process_audio.py --jobs takes/jobs.json --rate 24000 --bitrate 32k
 ```
 
 The voices are downloaded once, see the comment in `generate_speech_piper.py`; everything else runs
-offline. After generating many words, `pick_takes.py` checks them with speech recognition and
+offline. `--only` also takes a whole category, e.g. `rounds`, whose words come from the script
+itself. After generating many words, `pick_takes.py` checks them with speech recognition and
 records the ones it mishears again.
 
 ## Prerequisites for the ComfyUI scripts
@@ -89,4 +91,4 @@ need to match exactly. Speech lands around 2–4 kB per word.
   `de_DE-thorsten-high` and `en_US-bryce-medium`.
 - **Signals:** synthesized, except `signals/beep`, `bells/round-start` and `bells/round-end`, which
   are Stable Audio takes (seeds 22, 22 and 11).
-- **Total:** 380 files, ~1.5 MB.
+- **Total:** 496 files, ~2.0 MB.

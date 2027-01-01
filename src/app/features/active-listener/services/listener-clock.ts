@@ -385,7 +385,7 @@ export class ListenerClock {
   private play(event: ClockEvent, silent = false): void {
     const sound = this.sound(event);
     if (sound && !silent) {
-      this.player.play(sound);
+      this.player.play(sound, 'signals');
     }
   }
 

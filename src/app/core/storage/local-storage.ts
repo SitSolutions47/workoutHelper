@@ -25,4 +25,42 @@ export class LocalStorage {
       // Persisting is best effort; the app keeps working with in-memory state.
     }
   }
+
+  /** Everything the app has stored, by key. */
+  readAll(): Record<string, unknown> {
+    return Object.fromEntries(this.keys().map((key) => [key, this.read(key)]));
+  }
+
+  /** Replaces everything the app has stored. Throws and changes nothing when it doesn't fit. */
+  replaceAll(values: Readonly<Record<string, unknown>>): void {
+    const before = this.keys().map((key) => [key, localStorage.getItem(KEY_PREFIX + key)] as const);
+    try {
+      this.clear();
+      for (const [key, value] of Object.entries(values)) {
+        localStorage.setItem(KEY_PREFIX + key, JSON.stringify(value));
+      }
+    } catch (error) {
+      this.clear();
+      for (const [key, raw] of before) {
+        localStorage.setItem(KEY_PREFIX + key, raw ?? 'null');
+      }
+      throw error;
+    }
+  }
+
+  private clear(): void {
+    for (const key of this.keys()) {
+      localStorage.removeItem(KEY_PREFIX + key);
+    }
+  }
+
+  private keys(): string[] {
+    try {
+      return Object.keys(localStorage)
+        .filter((key) => key.startsWith(KEY_PREFIX))
+        .map((key) => key.slice(KEY_PREFIX.length));
+    } catch {
+      return [];
+    }
+  }
 }

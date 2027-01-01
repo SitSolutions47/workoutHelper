@@ -38,7 +38,7 @@ export class SoundPicker implements FormValueControl<string[]> {
 
   protected toggle(id: string, checked: boolean): void {
     if (checked) {
-      this.library.preview(id);
+      this.library.preview(id, 'callouts');
       this.select([id]);
     } else {
       this.value.update((ids) => ids.filter((other) => other !== id));

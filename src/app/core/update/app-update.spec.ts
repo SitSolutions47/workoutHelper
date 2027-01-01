@@ -1,6 +1,7 @@
 import { DOCUMENT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { SwUpdate } from '@angular/service-worker';
+import { SwUpdate, VersionEvent } from '@angular/service-worker';
+import { Subject } from 'rxjs';
 import { AppUpdate } from './app-update';
 
 const APP_URL = 'https://example.com/app/';
@@ -12,7 +13,14 @@ function page(script: string): string {
 describe('AppUpdate', () => {
   const assign = vi.fn();
   const fetchStub = vi.fn();
-  const serviceWorker = { isEnabled: true, checkForUpdate: vi.fn(), activateUpdate: vi.fn() };
+  const versionUpdates = new Subject<VersionEvent>();
+  const serviceWorker = {
+    isEnabled: true,
+    versionUpdates,
+    checkForUpdate: vi.fn(),
+    activateUpdate: vi.fn(),
+  };
+  let showApp: () => void;
   let update: AppUpdate;
 
   /** Starts the app with the given script, like a (re)load of the page. */
@@ -27,6 +35,8 @@ describe('AppUpdate', () => {
           useValue: {
             baseURI: APP_URL,
             location: { assign },
+            visibilityState: 'visible',
+            addEventListener: (_: string, listener: () => void) => (showApp = listener),
             defaultView: { navigator: { serviceWorker: { controller: controlled ? {} : null } } },
             querySelectorAll: (selector: string) => loaded.querySelectorAll(selector),
           },
@@ -60,6 +70,50 @@ describe('AppUpdate', () => {
     expect(fetchStub).toHaveBeenCalledWith(APP_URL, { cache: 'reload' });
     expect(assign).toHaveBeenCalledWith(APP_URL);
     expect(update.status()).toBe('updating');
+  });
+
+  it('tells when a new version was downloaded and then only restarts, also offline', async () => {
+    startApp('main-OLD.js', true);
+    expect(update.isReady()).toBe(false);
+    versionUpdates.next({
+      type: 'VERSION_READY',
+      currentVersion: { hash: 'old' },
+      latestVersion: { hash: 'new' },
+    });
+    expect(update.isReady()).toBe(true);
+
+    fetchStub.mockRejectedValue(new TypeError('offline'));
+    serviceWorker.checkForUpdate.mockRejectedValue(new Error('offline'));
+    await update.update();
+    expect(assign).toHaveBeenCalledWith(APP_URL);
+  });
+
+  it('confirms an update that only changed other files, like sounds', async () => {
+    startApp('main-OLD.js', true);
+    versionUpdates.next({
+      type: 'VERSION_READY',
+      currentVersion: { hash: 'old' },
+      latestVersion: { hash: 'new' },
+    });
+    fetchStub.mockResolvedValue(new Response('<script src="main-OLD.js"></script>'));
+    await update.update();
+    expect(assign).toHaveBeenCalledWith(APP_URL);
+
+    startApp('main-OLD.js', true);
+    expect(update.takeResult()).toBe('updated');
+  });
+
+  it('looks for updates when the app is shown again after a while', () => {
+    vi.useFakeTimers();
+    startApp('main-OLD.js', true);
+    vi.advanceTimersByTime(50 * 60 * 1000);
+    showApp();
+    expect(serviceWorker.checkForUpdate).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(20 * 60 * 1000);
+    showApp();
+    showApp();
+    expect(serviceWorker.checkForUpdate).toHaveBeenCalledOnce();
   });
 
   it('stays on the page when the app is up to date', async () => {

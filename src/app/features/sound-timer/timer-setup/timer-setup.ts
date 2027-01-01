@@ -4,10 +4,12 @@ import { formatClock } from '../../../core/format/format-clock';
 import { I18n } from '../../../core/i18n/i18n';
 import { Toaster } from '../../../core/toast/toaster';
 import { Icon } from '../../../shared/icon/icon';
+import { OptionsMenu } from '../../../shared/options-menu/options-menu';
 import { PageHeader } from '../../../shared/page-header/page-header';
 import { ShareDialog } from '../../share/share-dialog/share-dialog';
 import { DetailsDialog } from '../details-dialog/details-dialog';
-import { timerSettingsSchema, workoutDuration } from '../model/timer-settings';
+import { Favorite } from '../model/favorite';
+import { sameTimerSettings, timerSettingsSchema, workoutDuration } from '../model/timer-settings';
 import { settingsTitle, summarizeSettings } from '../model/timer-summary';
 import { Favorites } from '../services/favorites';
 import { TimerPresets } from '../services/timer-presets';
@@ -19,7 +21,7 @@ import { WorkoutTimeline } from '../workout-timeline/workout-timeline';
 /** Sets up a single timer and starts it. Changes are kept as a draft. */
 @Component({
   selector: 'app-timer-setup',
-  imports: [Icon, PageHeader, TimerForm, WorkoutTimeline, DetailsDialog, ShareDialog],
+  imports: [Icon, PageHeader, TimerForm, WorkoutTimeline, DetailsDialog, OptionsMenu, ShareDialog],
   templateUrl: './timer-setup.html',
   styleUrl: './timer-setup.scss',
 })
@@ -38,12 +40,24 @@ export class TimerSetup {
     this.t().timer.timeline(summarizeSettings(this.draft(), this.t()), this.totalDuration()),
   );
 
+  /** The favorite this timer was opened from. */
+  protected readonly favorite = computed(() => {
+    const id = this.presets.draftFavoriteId();
+    return id === undefined ? undefined : this.favorites.find(id);
+  });
+  protected readonly isChanged = computed(() => {
+    const favorite = this.favorite();
+    return favorite !== undefined && !sameTimerSettings(favorite.settings, this.draft());
+  });
+
+  private readonly saveMenu = viewChild.required(OptionsMenu);
   private readonly detailsDialog = viewChild.required(DetailsDialog);
   private readonly shareDialog = viewChild.required(ShareDialog);
 
   protected start(): void {
     if (this.settingsForm().valid()) {
-      this.starter.startTimer(this.draft());
+      const name = this.isChanged() ? undefined : this.favorite()?.name;
+      this.starter.startTimer(this.draft(), name);
     }
   }
 
@@ -53,12 +67,38 @@ export class TimerSetup {
     this.shareDialog().open({ kind: 'timer', name, description: '', settings });
   }
 
-  protected openSaveDialog(): void {
+  /** A changed favorite can be updated or saved as another one. */
+  protected save(): void {
+    const t = this.t().timer;
+    const favorite = this.favorite();
+    if (!favorite || !this.isChanged()) {
+      this.openSaveDialog();
+      return;
+    }
+    this.saveMenu().open(t.saveChanges, [
+      {
+        icon: 'check',
+        label: t.updateFavorite(favorite.name),
+        run: () => this.updateFavorite(favorite),
+      },
+      { icon: 'star-outline', label: t.saveAsNew, run: () => this.openSaveDialog() },
+    ]);
+  }
+
+  private updateFavorite(favorite: Favorite): void {
+    const undo = this.favorites.saveSettings(favorite, this.draft());
+    this.toaster.show({
+      message: this.t().timer.favoriteUpdated(favorite.name),
+      action: { label: this.t().common.undo, run: undo },
+    });
+  }
+
+  private openSaveDialog(): void {
     this.detailsDialog().open({
       title: this.t().presets.saveTitle,
       initial: { name: settingsTitle(this.draft(), this.t()), description: '' },
       save: (details) => {
-        this.favorites.create(this.draft(), details);
+        this.presets.linkDraft(this.favorites.create(this.draft(), details).id);
         this.toaster.show({ message: this.t().timer.favoriteSaved(details.name) });
       },
     });

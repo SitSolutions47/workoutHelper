@@ -1,4 +1,5 @@
 import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { canShareFile, openShareMenu, saveFile } from '../../../core/files/save-file';
 import { I18n } from '../../../core/i18n/i18n';
 import { Icon } from '../../../shared/icon/icon';
 import { SharedItem, itemName, ownSoundIds } from '../model/shared-item';
@@ -39,7 +40,7 @@ export class ShareDialog {
   protected readonly qrCode = signal<QrCode | 'too-large' | undefined>(undefined);
   protected readonly canShareFile = computed(() => {
     const file = this.file();
-    return file !== undefined && navigator.canShare?.({ files: [file] }) === true;
+    return file !== undefined && canShareFile(file);
   });
   protected readonly canShareLink = typeof navigator.share === 'function';
   protected readonly message = signal<'copied' | 'failed' | undefined>(undefined);
@@ -63,25 +64,19 @@ export class ShareDialog {
   protected async sendFile(): Promise<void> {
     const file = this.file();
     if (file) {
-      await this.openShareMenu({ files: [file] });
+      await this.share({ files: [file] });
     }
   }
 
   protected saveFile(): void {
     const file = this.file();
     if (file) {
-      const url = URL.createObjectURL(file);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = file.name;
-      anchor.click();
-      // The download has to start before the address is taken away.
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      saveFile(file);
     }
   }
 
   protected async sendLink(): Promise<void> {
-    await this.openShareMenu({ url: this.link() });
+    await this.share({ url: this.link() });
   }
 
   protected async copyLink(): Promise<void> {
@@ -93,15 +88,10 @@ export class ShareDialog {
     }
   }
 
-  private async openShareMenu(data: ShareData): Promise<void> {
+  private async share(data: ShareData): Promise<void> {
     this.message.set(undefined);
-    try {
-      await navigator.share(data);
-    } catch (error) {
-      // Closing the share menu without choosing anything isn't a failure.
-      if (!(error instanceof DOMException && error.name === 'AbortError')) {
-        this.message.set('failed');
-      }
+    if (!(await openShareMenu(data))) {
+      this.message.set('failed');
     }
   }
 

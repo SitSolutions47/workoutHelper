@@ -1,4 +1,4 @@
-import { dataFromLink, decodeFromLink, encodeForLink, fromBase64, toBase64 } from './share-link';
+import { dataFromLink, decodeFromLink, encodeForLink } from './share-link';
 
 describe('share link encoding', () => {
   const value = { name: 'Boxen für Anfänger 🥊', list: Array.from({ length: 50 }, (_, i) => i) };
@@ -34,12 +34,5 @@ describe('dataFromLink', () => {
     expect(dataFromLink('Mein Timer: https://example.org/#share=pabc\n')).toBe('pabc');
     expect(dataFromLink('https://example.org/')).toBeUndefined();
     expect(dataFromLink('https://example.org/#share=')).toBeUndefined();
-  });
-});
-
-describe('base64', () => {
-  it('handles large binary data', () => {
-    const data = Uint8Array.from({ length: 100_000 }, (_, i) => i % 251);
-    expect(fromBase64(toBase64(data))).toEqual(data);
   });
 });

@@ -128,6 +128,7 @@ export function replaceOwnSounds(
   const inSettings = (settings: TimerSettings): TimerSettings => ({
     ...settings,
     soundIds: settings.soundIds.map(replace).filter((id) => id !== NO_SOUND),
+    focusIds: settings.focusIds.map(replace).filter((id) => id !== NO_SOUND),
     signals: {
       roundStart: replace(settings.signals.roundStart),
       interval: replace(settings.signals.interval),
@@ -151,12 +152,14 @@ export function replaceOwnSounds(
 function packSettings(settings: TimerSettings): Partial<Record<keyof TimerSettings, unknown>> {
   const packed: Partial<Record<keyof TimerSettings, unknown>> = {};
   for (const key of Object.keys(settings) as (keyof TimerSettings)[]) {
-    if (key !== 'signals' && key !== 'soundIds' && settings[key] !== DEFAULT_TIMER_SETTINGS[key]) {
-      packed[key] = settings[key];
+    const value = settings[key];
+    if (Array.isArray(value)) {
+      if (value.length > 0) {
+        packed[key] = value;
+      }
+    } else if (key !== 'signals' && value !== DEFAULT_TIMER_SETTINGS[key]) {
+      packed[key] = value;
     }
-  }
-  if (settings.soundIds.length > 0) {
-    packed.soundIds = settings.soundIds;
   }
   const signals = Object.entries(settings.signals).filter(
     ([event, id]) => id !== DEFAULT_SIGNALS[event as keyof typeof DEFAULT_SIGNALS],

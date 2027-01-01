@@ -150,7 +150,7 @@ export class OwnSoundDialog {
       } as const;
       this.player.silence();
       this.player.unlock();
-      void this.player.preload([sound]).then(() => this.player.play(sound));
+      void this.player.preload([sound]).then(() => this.player.play(sound, 'callouts'));
     }
   }
 

@@ -5,3 +5,22 @@
 .overview {
   padding: 0 0.25rem;
 }
+
+.favorite {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.25rem;
+  color: var(--color-accent);
+
+  .hint {
+    flex-shrink: 0;
+  }
+}
+
+.favorite-name {
+  min-width: 0;
+  color: var(--color-text);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}

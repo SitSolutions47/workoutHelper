@@ -10,11 +10,7 @@ import { SharedEntry } from '../share/model/shared-item';
 import { GroupedEntries } from '../sound-timer/grouped-entries/grouped-entries';
 import { ListActions } from '../sound-timer/list-actions/list-actions';
 import { Favorite } from '../sound-timer/model/favorite';
-import {
-  DEFAULT_TIMER_SETTINGS,
-  TimerSettings,
-  sameTimerSettings,
-} from '../sound-timer/model/timer-settings';
+import { DEFAULT_TIMER_SETTINGS, TimerSettings } from '../sound-timer/model/timer-settings';
 import {
   settingsTitle,
   summarizeDetails,
@@ -64,7 +60,7 @@ export class Home {
   protected readonly quickStart = computed(() => {
     const last = this.presets.history()[0];
     const settings = last?.settings ?? DEFAULT_TIMER_SETTINGS;
-    const favorite = this.favoriteFor(settings);
+    const favorite = this.favorites.findBySettings(settings);
     return { ...this.describe(settings), id: last?.id, name: favorite?.name, favorite };
   });
 
@@ -84,7 +80,7 @@ export class Home {
     this.presets
       .history()
       .slice(1)
-      .filter((entry) => !this.favoriteFor(entry.settings))
+      .filter((entry) => !this.favorites.findBySettings(entry.settings))
       .map((entry) => ({ id: entry.id, ...this.describe(entry.settings) })),
   );
 
@@ -102,8 +98,8 @@ export class Home {
   }
 
   /** Opens the setup screen with this configuration, so it can be reviewed before starting. */
-  protected open(settings: TimerSettings): void {
-    this.presets.load(settings);
+  protected open(settings: TimerSettings, favorite?: Favorite): void {
+    this.presets.load(settings, favorite?.id);
     void this.router.navigateByUrl('/timer');
   }
 
@@ -166,9 +162,5 @@ export class Home {
       segments: timerSegments(settings),
       settings,
     };
-  }
-
-  private favoriteFor(settings: TimerSettings) {
-    return this.favorites.all().find((favorite) => sameTimerSettings(favorite.settings, settings));
   }
 }

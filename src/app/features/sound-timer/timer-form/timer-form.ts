@@ -16,13 +16,14 @@ import { Stepper } from '../../../shared/stepper/stepper';
 import { SPOKEN_COUNTDOWN } from '../sounds/sound-catalog';
 import { TIMER_LIMITS, TimerSettings, intervalOptions } from '../model/timer-settings';
 import { SoundLibrary } from '../services/sound-library';
+import { FocusPicker } from '../focus-picker/focus-picker';
 import { SoundPicker } from '../sound-picker/sound-picker';
 import { SoundSelect } from '../sound-select/sound-select';
 
 /** Everything that can be set for a timer. Rarely changed settings are collapsed. */
 @Component({
   selector: 'app-timer-form',
-  imports: [FormField, Icon, SelectField, Stepper, SoundPicker, SoundSelect],
+  imports: [FormField, Icon, SelectField, Stepper, FocusPicker, SoundPicker, SoundSelect],
   templateUrl: './timer-form.html',
   styleUrl: './timer-form.scss',
 })
@@ -96,7 +97,8 @@ export class TimerForm {
   });
   protected readonly signalsSummary = computed(() => {
     const t = this.t().sounds;
-    const { intervalSeconds, countdownSeconds, signals } = this.value();
+    const { intervalSeconds, countdownSeconds, signals, announceRounds, announceHalfway } =
+      this.value();
     const used = [
       signals.roundStart,
       ...(intervalSeconds > 0 ? [signals.interval] : []),
@@ -108,6 +110,7 @@ export class TimerForm {
       const sound = this.library.find(id);
       return sound ? this.library.label(sound) : id === SPOKEN_COUNTDOWN ? t.spokenCountdown : [];
     });
-    return [...new Set(labels)].join(', ') || t.none;
+    const info = announceRounds || announceHalfway ? [this.t().timer.roundInfo] : [];
+    return [...info, ...new Set(labels)].join(', ') || t.none;
   });
 }

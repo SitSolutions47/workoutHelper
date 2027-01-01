@@ -1,6 +1,6 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { SoundPlayer } from '../../core/audio/sound-player';
-import { VOLUME_LIMITS, Volume } from '../../core/audio/volume';
+import { SOUND_CHANNELS, VOLUME_LIMITS, Volume } from '../../core/audio/volume';
 import { I18n } from '../../core/i18n/i18n';
 import { LANGUAGES, LANGUAGE_NAMES } from '../../core/i18n/language';
 import { THEME_ACCENTS, THEME_PREFERENCES, Theme } from '../../core/theme/theme';
@@ -41,16 +41,18 @@ import {
 
       <section class="card stack" aria-labelledby="volume-heading">
         <h2 id="volume-heading" class="section-heading">{{ t().settings.volume }}</h2>
-        <app-stepper
-          [label]="t().settings.volumeLabel"
-          [value]="volume.percent()"
-          (valueChange)="volume.setPercent($event)"
-          [min]="volumeLimits.min"
-          [max]="volumeLimits.max"
-          [step]="volumeLimits.step"
-          [format]="formatPercent"
-          [valueText]="t().settings.volumeText"
-        />
+        @for (channel of soundChannels; track channel) {
+          <app-stepper
+            [label]="t().settings.volumeLabels[channel]"
+            [value]="volume.percent(channel)"
+            (valueChange)="volume.setPercent(channel, $event)"
+            [min]="volumeLimits.min"
+            [max]="volumeLimits.max"
+            [step]="volumeLimits.step"
+            [format]="formatPercent"
+            [valueText]="t().settings.volumeText"
+          />
+        }
         <p class="hint">{{ t().settings.volumeHint }}</p>
         <button type="button" class="button button--secondary" (click)="testVolume()">
           <app-icon name="volume-up" />
@@ -108,13 +110,22 @@ import {
         </div>
       </fieldset>
 
+      <a class="card link" routerLink="/backup">
+        <app-icon name="save" />
+        <span class="link-text">
+          <span class="section-heading">{{ t().backup.heading }}</span>
+          <span class="hint">{{ t().backup.summary }}</span>
+        </span>
+        <app-icon name="chevron-right" />
+      </a>
+
       <section class="card stack" aria-labelledby="update-heading">
         <h2 id="update-heading" class="section-heading">{{ t().settings.update }}</h2>
         <button type="button" class="button button--secondary" (click)="appUpdate.update()">
           <app-icon name="replay" />
-          {{ t().settings.updateButton }}
+          {{ appUpdate.isReady() ? t().settings.updateNow : t().settings.updateButton }}
         </button>
-        <p class="hint" role="status">{{ t().settings.updateStatus[appUpdate.status()] }}</p>
+        <p class="hint" role="status">{{ updateText() }}</p>
       </section>
     </main>
   `,
@@ -233,11 +244,18 @@ export class Settings {
   private readonly player = inject(SoundPlayer);
   protected readonly t = this.i18n.t;
   protected readonly volumeLimits = VOLUME_LIMITS;
+  protected readonly soundChannels = SOUND_CHANNELS;
   protected readonly formatPercent = (percent: number) => `${percent} %`;
   protected readonly languages = LANGUAGES;
   protected readonly languageNames = LANGUAGE_NAMES;
   protected readonly themePreferences = THEME_PREFERENCES;
   protected readonly themeAccents = THEME_ACCENTS;
+
+  protected readonly updateText = computed(() => {
+    const t = this.t().settings;
+    const status = this.appUpdate.status();
+    return status === 'idle' && this.appUpdate.isReady() ? t.updateReady : t.updateStatus[status];
+  });
 
   /** Plays a spoken callout, then a bell: the two kinds of sounds a workout uses. */
   protected testVolume(): void {
@@ -247,8 +265,8 @@ export class Settings {
     const callout = SOUNDS_BY_ID.get('numbers.1') ?? ROUND_START_SOUND;
     const sounds = [callout, ROUND_START_SOUND].map((sound) => toPlayableSound(sound, language));
     void this.player.preload(sounds).then(() => {
-      this.player.play(sounds[0]);
-      setTimeout(() => this.player.play(sounds[1]), 700);
+      this.player.play(sounds[0], 'callouts');
+      setTimeout(() => this.player.play(sounds[1], 'signals'), 700);
     });
   }
 }

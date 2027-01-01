@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { PlayableSound, SoundPlayer } from './sound-player';
+import { Volume } from './volume';
 
 const SOUND: PlayableSound = { url: 'a.mp3', fallback: { kind: 'tone', tone: 'beep' } };
 
@@ -13,7 +14,22 @@ class AudioContextStub {
   state = 'running';
   destination = new AudioNodeStub();
   resume = vi.fn(() => Promise.resolve());
-  createGain = () => new AudioNodeStub();
+  currentTime = 5;
+  gains: AudioNodeStub[] = [];
+  starts: number[] = [];
+  createGain = () => {
+    const node = new AudioNodeStub();
+    this.gains.push(node);
+    return node;
+  };
+  createBufferSource = () =>
+    Object.assign(new AudioNodeStub(), { start: (at: number) => this.starts.push(at) });
+  // One second of full volume, so its own gain is 0.32.
+  decodeAudioData = async () => ({
+    duration: 1,
+    sampleRate: 100,
+    getChannelData: () => new Float32Array(100).fill(1),
+  });
   createWaveShaper = () => new AudioNodeStub();
 
   constructor() {
@@ -40,6 +56,37 @@ describe('SoundPlayer', () => {
     expect(done).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1000);
     expect(done).toHaveBeenCalled();
+  });
+
+  it('plays a sequence without gaps, at the volume of its channel', async () => {
+    vi.stubGlobal('fetch', async () => new Response(new ArrayBuffer(1)));
+    localStorage.clear();
+    TestBed.inject(Volume).setPercent('callouts', 50);
+    const player = TestBed.inject(SoundPlayer);
+    player.unlock();
+    const other = { ...SOUND, url: 'b.mp3' };
+    await player.preload([SOUND, other]);
+    const context = AudioContextStub.last;
+    context.gains.length = 0;
+
+    player.playSequence([SOUND, other], 'callouts');
+    player.play(SOUND, 'signals');
+    expect(context.starts).toEqual([5, 6, 5]);
+    expect(context.gains.map((node) => Math.round(node.gain.value * 100))).toEqual([16, 16, 32]);
+  });
+
+  it('tells whether audio starts without a tap', async () => {
+    vi.useFakeTimers();
+    const player = TestBed.inject(SoundPlayer);
+    expect(await player.isAudible()).toBe(false);
+    player.unlock();
+    expect(await player.isAudible()).toBe(true);
+
+    AudioContextStub.last.state = 'suspended';
+    AudioContextStub.last.resume.mockReturnValue(new Promise(() => undefined));
+    const blocked = player.isAudible();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await blocked).toBe(false);
   });
 
   it('resumes interrupted audio when the app is shown again', () => {
