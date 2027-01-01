@@ -7,8 +7,8 @@ import { TimerPresets } from './timer-presets';
 import { TimerSession } from './timer-session';
 
 /**
- * Starts a timer or workout and opens the run screen. Call this directly from a tap handler:
- * browsers only allow audio that was unlocked by a tap.
+ * Starts a timer or workout and opens the run screen. Call this directly from a tap handler, or
+ * once a tap has unlocked the audio, as for voice control: browsers don't allow it otherwise.
  */
 @Service()
 export class TimerStarter {
@@ -29,9 +29,13 @@ export class TimerStarter {
    * was no tap inside the app then, so the timer waits for one if the browser demands it.
    */
   prepareLastTimer(): void {
+    void this.session.start({ kind: 'timer', ...this.lastTimer() }, { fromTap: false });
+  }
+
+  /** The last used timer, or the default one; `name` is its favorite's name. */
+  lastTimer(): { readonly settings: TimerSettings; readonly name: string | undefined } {
     const settings = this.presets.history()[0]?.settings ?? DEFAULT_TIMER_SETTINGS;
-    const name = this.favorites.findBySettings(settings)?.name;
-    void this.session.start({ kind: 'timer', settings, name }, { fromTap: false });
+    return { settings, name: this.favorites.findBySettings(settings)?.name };
   }
 
   startWorkout(workout: Workout): void {

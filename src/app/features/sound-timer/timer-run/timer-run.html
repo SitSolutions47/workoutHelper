@@ -1,14 +1,19 @@
 <main class="layout">
-  <button
-    type="button"
-    class="display-button"
-    [attr.aria-label]="t().run.largeDisplay"
-    [attr.aria-pressed]="display.isOn()"
-    (click)="display.toggle()"
-  >
-    <app-icon [name]="display.isOn() ? 'fullscreen-exit' : 'fullscreen'" />
-  </button>
-  <header class="phase">
+  <div class="tools">
+    @if (voice.supported) {
+      <app-voice-toggle />
+    }
+    <button
+      type="button"
+      class="display-button"
+      [attr.aria-label]="t().run.largeDisplay"
+      [attr.aria-pressed]="display.isOn()"
+      (click)="display.toggle()"
+    >
+      <app-icon [name]="display.isOn() ? 'fullscreen-exit' : 'fullscreen'" />
+    </button>
+  </div>
+  <header class="phase" [class.phase--narrow]="voice.supported">
     @if (isWorkout()) {
       <!-- Progress through the workout, also stated in the text below. -->
       <div class="parts" aria-hidden="true">

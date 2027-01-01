@@ -6,7 +6,14 @@ import { ScreenWakeLock } from '../../../core/wake-lock/screen-wake-lock';
 import { LogEntry } from '../../training-log/model/log-entry';
 import { TrainingLog } from '../../training-log/services/training-log';
 import { SessionPart, SessionProgram, buildSessionParts } from '../model/session-program';
-import { CueKind, TimerCue, intervalAt, phaseAt } from '../model/timer-plan';
+import {
+  CueKind,
+  TimerCue,
+  TimerPlan,
+  intervalAt,
+  lengthenPhase,
+  phaseAt,
+} from '../model/timer-plan';
 import { settingsTitle } from '../model/timer-summary';
 import { SPOKEN_TITLE } from '../sounds/sound-catalog';
 import { SoundLibrary } from './sound-library';
@@ -163,7 +170,7 @@ export class TimerSession {
     this.trainingResumedAt = this.resumedAt;
     this._status.set('running');
     this.tickHandle = setInterval(() => this.tick(), TICK_MS);
-    void this.wakeLock.request();
+    void this.wakeLock.request(this);
     this.tick();
   }
 
@@ -188,13 +195,39 @@ export class TimerSession {
       this.skipPart();
       return;
     }
-    this.jumpTo(phase.end);
-    while (this.nextCueIndex < plan.cues.length && plan.cues[this.nextCueIndex].at < phase.end) {
-      this.nextCueIndex++;
+    this.skipTo(phase.end, plan);
+  }
+
+  /** Jumps to the start of the next round. Returns `false` if this is the last one. */
+  skipToRound(): boolean {
+    const plan = this.plan();
+    const round = plan?.phases.find(
+      ({ kind, start }) => kind === 'work' && start > this._elapsed(),
+    );
+    if (!plan || !round || !this.isActive()) {
+      return false;
     }
-    if (this._status() === 'running' || phase.end >= plan.duration) {
-      this.tick();
+    this.skipTo(round.start, plan);
+    return true;
+  }
+
+  /**
+   * Makes the current break, or the time before the first round, longer. Returns `false` during a
+   * round: its callouts are laid out for its length.
+   */
+  lengthenBreak(seconds: number): boolean {
+    const part = this.part();
+    const phase = this.phase();
+    if (!part || !phase || phase.kind === 'work' || !this.isActive()) {
+      return false;
     }
+    const plan = lengthenPhase(part.plan, phase, seconds);
+    this._parts.update((parts) =>
+      parts.map((other) => (other === part ? { ...part, plan } : other)),
+    );
+    const nextCue = plan.cues.findIndex((cue) => cue.at > this._elapsed());
+    this.nextCueIndex = nextCue < 0 ? plan.cues.length : nextCue;
+    return true;
   }
 
   /** Jumps to the next timer or break of a workout. */
@@ -228,12 +261,23 @@ export class TimerSession {
     this._parts.set([]);
     this._partIndex.set(0);
     this._status.set('idle');
-    void this.wakeLock.release();
+    void this.wakeLock.release(this);
   }
 
   private isActive(): boolean {
     const status = this._status();
     return status === 'running' || status === 'paused';
+  }
+
+  /** Bells at that moment play, everything before it stays silent. */
+  private skipTo(seconds: number, plan: TimerPlan): void {
+    this.jumpTo(seconds);
+    while (this.nextCueIndex < plan.cues.length && plan.cues[this.nextCueIndex].at < seconds) {
+      this.nextCueIndex++;
+    }
+    if (this._status() === 'running' || seconds >= plan.duration) {
+      this.tick();
+    }
   }
 
   private jumpTo(seconds: number): void {
@@ -299,7 +343,7 @@ export class TimerSession {
     this.clearTick();
     this.elapsedBeforeResume = duration;
     this._status.set('finished');
-    void this.wakeLock.release();
+    void this.wakeLock.release(this);
   }
 
   private recordTraining(overdue = 0): void {

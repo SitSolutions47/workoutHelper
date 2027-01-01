@@ -107,6 +107,7 @@ export function tokenize(transcript: string): string[] {
     .toLowerCase()
     .replace(/ß/g, 'ss')
     .replace(/(\d),(?=\d)/g, '$1.')
+    .replace(/(\d)\s*[x×*]\s*(?=\d)/g, '$1 x ')
     .replace(/(\d)(?=\p{L})/gu, '$1 ')
     .replace(/[^\p{L}\p{N}.:]+|(?<!\d)[.:]|[.:](?!\d)/gu, ' ')
     .split(' ')
@@ -207,6 +208,14 @@ export function parseSpokenDuration(tokens: readonly string[]): number | undefin
   return durations.length > 0
     ? durations.reduce((total, duration) => total + duration.seconds, 0)
     : undefined;
+}
+
+/** Value of a number written as digits or as one word; articles don't count as numbers here. */
+export function numberValue(token: string): number | undefined {
+  if (ARTICLES.has(token)) {
+    return undefined;
+  }
+  return DECIMAL.test(token) ? Number(token) : wordValue(token);
 }
 
 interface SpokenNumber {

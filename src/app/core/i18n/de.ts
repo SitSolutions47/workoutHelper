@@ -93,7 +93,7 @@ export const de = {
     adjust: 'Anpassen',
     newTimer: 'Neuer Timer',
     listener: 'Active Listener',
-    listenerSummary: 'Timer und Stoppuhr per Sprache steuern',
+    listenerSummary: 'Timer, Workouts und Stoppuhr per Sprache steuern',
   },
   install: {
     heading: 'App installieren',
@@ -276,12 +276,12 @@ export const de = {
         'Die Spracherkennung ist gerade nicht erreichbar. Sie braucht eine Internetverbindung.',
     },
     idle: 'Bereit',
-    idleHint: 'Sag zum Beispiel „Timer 3 Minuten“.',
+    idleHint: 'Sag zum Beispiel „Timer 3 Minuten“ oder „Starte Tabata“.',
     timer: 'Timer',
     rest: 'Pause',
     stopwatch: 'Stoppuhr',
-    withRound: (label: string, round: number) => `${label} · Runde ${round}`,
     programRound: (time: string) => `Runde ${time}`,
+    programRounds: (rounds: number, time: string) => `${rounds} × ${time}`,
     programRest: (time: string) => `Pause ${time}`,
     programSwitch: (time: string) => `Wechsel alle ${time}`,
     upNext: (round: number) => `Gleich: Runde ${round}`,
@@ -293,6 +293,7 @@ export const de = {
     notUnderstood: 'Nicht verstanden.',
     feedback: {
       timer: (duration: string) => `Timer: ${duration}`,
+      timerRounds: (rounds: number, duration: string) => `Timer: ${rounds} × ${duration}`,
       withRest: (duration: string) => `Pause ${duration}`,
       withSwitch: (duration: string) => `Wechsel alle ${duration}`,
       rest: (duration: string) => `Pause: ${duration}`,
@@ -312,22 +313,81 @@ export const de = {
     laps: 'Runden',
     lap: (round: number) => `Runde ${round}`,
     commandsHeading: 'Sprachbefehle',
-    commands: [
-      { say: '„Timer 3 Minuten“', does: 'Countdown für eine Runde' },
-      { say: '„Timer 3 Minuten, 1 Minute Pause“', does: 'Runden und Pausen im Wechsel, endlos' },
-      { say: '„Timer 3 Minuten mit 30er Wechsel“', does: 'Signal alle 30 Sekunden in der Runde' },
-      { say: '„Pause 1 Minute“', does: 'Countdown für eine Pause' },
-      { say: '„Stoppuhr starten“', does: 'Stoppuhr ab null' },
+    commandGroups: [
       {
-        say: '„Neue Runde“',
-        does: 'Nächste Runde: Countdown von vorn, bei der Stoppuhr eine Rundenzeit',
+        heading: 'Timer und Workouts',
+        commands: [
+          { say: '„Starte Sparring“', does: 'Startet, was du so genannt hast' },
+          { say: '„Starte letzten Timer“', does: 'Startet den zuletzt verwendeten Timer' },
+        ],
       },
-      { say: '„Pause“ oder „Stopp“', does: 'Anhalten' },
-      { say: '„Weiter“', does: 'Fortsetzen' },
-      { say: '„Neu starten“, „Stoppuhr neu starten“', does: 'Countdown oder Stoppuhr von vorn' },
-      { say: '„Zeit“', does: 'Zeit ansagen' },
-      { say: '„Zurücksetzen“', does: 'Alles auf null' },
+      {
+        heading: 'Timer und Stoppuhr auf Zuruf',
+        commands: [
+          { say: '„Timer 3 Minuten“', does: 'Countdown für eine Runde' },
+          {
+            say: '„6 Runden 3 Minuten, 1 Minute Pause“',
+            does: 'Runden und Pausen im Wechsel; ohne Anzahl endlos',
+          },
+          {
+            say: '„Timer 3 Minuten mit 30er Wechsel“',
+            does: 'Signal alle 30 Sekunden in der Runde',
+          },
+          { say: '„Pause 1 Minute“', does: 'Countdown für eine Pause' },
+          { say: '„Stoppuhr starten“', does: 'Stoppuhr ab null' },
+        ],
+      },
+      {
+        heading: 'Während es läuft',
+        commands: [
+          { say: '„Pause“ oder „Stopp“', does: 'Anhalten' },
+          { say: '„Weiter“', does: 'Fortsetzen' },
+          { say: '„Nächste Runde“', does: 'Zur nächsten Runde, bei der Stoppuhr eine Rundenzeit' },
+          { say: '„Überspringen“', does: 'Runde oder Pause vorzeitig beenden' },
+          { say: '„Nächster Teil“', does: 'Im Workout zum nächsten Teil' },
+          { say: '„30 Sekunden länger“', does: 'Verlängert die Pause oder den Countdown' },
+          { say: '„Zeit“, „Gesamtzeit“', does: 'Sagt die Zeit an' },
+          { say: '„Welche Runde?“', does: 'Sagt die Runde an' },
+          { say: '„Nochmal“', does: 'Von vorn' },
+          { say: '„Beenden“', does: 'Beendet alles; im Training erst nach „Stopp“' },
+        ],
+      },
+      {
+        heading: 'App',
+        commands: [
+          { say: '„Lauter“, „Leiser“', does: 'Lautstärke von Ansagen und Signalen' },
+          { say: '„Zuhören beenden“', does: 'Schaltet das Mikrofon aus' },
+        ],
+      },
     ],
+  },
+  /** Voice commands beyond the Active Listener's own clock. */
+  voice: {
+    toggle: 'Sprachsteuerung',
+    trainingHint: 'Sag „Stopp“, „Weiter“ oder „Nächste Runde“.',
+    namesHeading: 'Nach Namen starten',
+    namesHint:
+      'Sag „Starte“ und den Namen. Danach hört die App weiter zu, und du steuerst das Training per Sprache.',
+    ownNames: 'Deine Timer und Workouts',
+    noOwnNames: 'Noch keine. Speichere einen Timer als Favorit, um ihn beim Namen zu starten.',
+    started: (name: string) => `„${name}“ gestartet`,
+    notFound: (name: string) => `Kein Timer oder Workout namens „${name}“ gefunden.`,
+    severalFit: (names: readonly string[]) =>
+      `Mehrere passen: ${names.join(', ')}. Sag den ganzen Namen.`,
+    volume: (callouts: number, signals: number) =>
+      callouts === signals
+        ? `Lautstärke ${callouts}\u00a0%`
+        : `Ansagen ${callouts}\u00a0%, Signale ${signals}\u00a0%`,
+    extended: (duration: string) => `${duration} länger`,
+    onlyBreaks: 'Verlängern lassen sich nur Pausen.',
+    onlyCountdowns: 'Verlängern lässt sich nur ein Countdown.',
+    skipped: 'Übersprungen',
+    lastRound: 'Das ist die letzte Runde.',
+    lastPart: 'Das ist der letzte Teil.',
+    ended: 'Training beendet',
+    pauseFirst: 'Sag zuerst „Stopp“.',
+    onlyInListener: 'Das geht nur auf der Seite „Active Listener“.',
+    stopped: 'Hört nicht mehr zu',
   },
   /** Menus of timers, workouts and their groups. */
   list: {

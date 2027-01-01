@@ -1,23 +1,16 @@
-import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
-import { SoundPlayer } from '../../core/audio/sound-player';
+import { Component, DestroyRef, computed, effect, inject } from '@angular/core';
 import { formatClock } from '../../core/format/format-clock';
 import { I18n } from '../../core/i18n/i18n';
-import { SpeechRecognizer } from '../../core/speech/speech-recognizer';
 import { ScreenWakeLock } from '../../core/wake-lock/screen-wake-lock';
 import { Icon } from '../../shared/icon/icon';
 import { PageHeader } from '../../shared/page-header/page-header';
-import { parseSpokenDuration, tokenize } from './model/spoken-duration';
-import { VoiceCommand, parseVoiceCommand } from './model/voice-command';
+import { ClockCommand, VoiceControl } from '../voice-control/services/voice-control';
 import { ListenerClock } from './services/listener-clock';
 
-interface Feedback {
-  /** What was heard; absent for taps on the on-screen controls. */
-  readonly heard?: string;
-  readonly message: string;
-  readonly understood: boolean;
-}
-
-/** A timer and stopwatch controlled by voice commands. Leaving the page stops both. */
+/**
+ * A timer and stopwatch controlled by voice commands. Leaving the page stops both, but saved timers
+ * and workouts can be started from here as well, which are then controlled by voice, too.
+ */
 @Component({
   selector: 'app-active-listener',
   imports: [Icon, PageHeader],
@@ -27,16 +20,14 @@ interface Feedback {
 })
 export class ActiveListener {
   private readonly i18n = inject(I18n);
-  private readonly player = inject(SoundPlayer);
   private readonly wakeLock = inject(ScreenWakeLock);
-  private readonly recognizer = inject(SpeechRecognizer);
+  protected readonly voice = inject(VoiceControl);
   protected readonly clock = inject(ListenerClock);
   protected readonly t = this.i18n.t;
 
-  protected readonly supported = this.recognizer.supported;
-  protected readonly listening = this.recognizer.listening;
-  protected readonly error = this.recognizer.error;
-  protected readonly feedback = signal<Feedback | undefined>(undefined);
+  /** Names of what can be started by voice. */
+  protected readonly ownNames = computed(() => this.startableNames(false));
+  protected readonly templateNames = computed(() => this.startableNames(true));
 
   protected readonly tone = computed(() => {
     switch (this.clock.status()) {
@@ -53,9 +44,9 @@ export class ActiveListener {
     const t = this.t().listener;
     switch (this.clock.mode()) {
       case 'stopwatch':
-        return t.withRound(t.stopwatch, this.clock.round());
+        return `${t.stopwatch} · ${this.roundText()}`;
       case 'timer':
-        return this.clock.phase() === 'rest' ? t.rest : t.withRound(t.timer, this.clock.round());
+        return this.clock.phase() === 'rest' ? t.rest : `${t.timer} · ${this.roundText()}`;
       default:
         return t.idle;
     }
@@ -106,7 +97,9 @@ export class ActiveListener {
     }
     const t = this.t().listener;
     return [
-      t.programRound(formatClock(program.workSeconds)),
+      program.rounds > 0
+        ? t.programRounds(program.rounds, formatClock(program.workSeconds))
+        : t.programRound(formatClock(program.workSeconds)),
       program.restSeconds > 0 ? t.programRest(formatClock(program.restSeconds)) : '',
       program.switchSeconds > 0 ? t.programSwitch(formatClock(program.switchSeconds)) : '',
     ]
@@ -158,29 +151,29 @@ export class ActiveListener {
     })),
   );
 
-  /** The time last spoken by the app, which the microphone may pick up again. */
-  private spokenSeconds: number | undefined;
-
   constructor() {
-    // Browsers stop recognition and throttle timers once the screen locks.
+    const disconnect = this.voice.connect({
+      strict: false,
+      execute: (command) => this.execute(command),
+    });
+    // Browsers throttle timers once the screen locks.
     effect(() => {
-      const keepAwake = this.listening() || this.clock.status() === 'running';
-      void (keepAwake ? this.wakeLock.request() : this.wakeLock.release());
+      const isRunning = this.clock.status() === 'running';
+      void (isRunning ? this.wakeLock.request(this) : this.wakeLock.release(this));
     });
     inject(DestroyRef).onDestroy(() => {
-      this.recognizer.stop();
-      void this.wakeLock.release();
+      disconnect();
+      void this.wakeLock.release(this);
     });
   }
 
   protected toggleListening(): void {
-    if (this.listening()) {
-      this.recognizer.stop();
+    if (this.voice.listening()) {
+      this.voice.stop();
       return;
     }
     this.clock.prepare();
-    this.feedback.set(undefined);
-    this.recognizer.start(this.i18n.locale(), (alternatives) => this.hear(alternatives));
+    this.voice.start();
   }
 
   protected togglePause(): void {
@@ -195,32 +188,30 @@ export class ActiveListener {
     this.control({ kind: 'reset' });
   }
 
-  private control(command: VoiceCommand): void {
+  private control(command: ClockCommand): void {
     this.clock.prepare();
-    this.feedback.set({ message: this.execute(command), understood: true });
+    this.voice.show(this.execute(command) ?? '');
   }
 
-  /** Runs the first alternative transcript that reads as a command. */
-  private hear(alternatives: readonly string[]): void {
-    for (const heard of alternatives) {
-      const command = parseVoiceCommand(heard);
-      if (command) {
-        this.feedback.set({ heard, message: this.execute(command), understood: true });
-        return;
-      }
-    }
-    if (this.isOwnSpeech(alternatives)) {
-      return;
-    }
-    this.feedback.set({
-      heard: alternatives[0],
-      message: this.t().listener.notUnderstood,
-      understood: false,
-    });
+  private startableNames(templates: boolean): string {
+    return this.voice
+      .startables()
+      .filter((item) => item.isTemplate === templates)
+      .map((item) => item.name)
+      .join(' · ');
   }
 
-  /** Carries out a command and describes the outcome. */
-  private execute(command: VoiceCommand): string {
+  /** E.g. "Runde 3", or "Runde 3 von 6" if the number of rounds is set. */
+  private roundText(): string {
+    const round = this.clock.round();
+    const rounds = this.clock.program()?.rounds ?? 0;
+    return this.clock.mode() === 'timer' && round <= rounds
+      ? this.t().run.roundOf(round, rounds)
+      : this.t().listener.lap(round);
+  }
+
+  /** Carries out a command and describes the outcome; `undefined` if it means nothing here. */
+  private execute(command: ClockCommand): string | undefined {
     const t = this.t().listener.feedback;
     const duration = this.t().units.duration;
     const clock = this.clock;
@@ -230,6 +221,7 @@ export class ActiveListener {
           workSeconds: command.seconds,
           restSeconds: command.restSeconds,
           switchSeconds: command.switchSeconds,
+          rounds: command.rounds,
         });
         return started ? this.describeTimer() : t.needsDuration;
       }
@@ -266,8 +258,26 @@ export class ActiveListener {
       case 'reset':
         clock.reset();
         return t.reset;
+      case 'skip':
+        return clock.skip() ? this.label() : t.nothingRunning;
+      case 'extend':
+        return clock.extend(command.seconds)
+          ? this.t().voice.extended(duration(command.seconds))
+          : this.t().voice.onlyCountdowns;
+      case 'which-round':
+        return clock.round() > 0 ? this.voice.say(this.roundText()) : t.nothingRunning;
       case 'time':
-        return this.announceTime();
+        return this.announceTime(
+          clock.mode() === 'timer' ? Math.ceil(clock.remaining() - 0.001) : clock.elapsed(),
+        );
+      case 'total':
+        return this.announceTime(
+          clock.mode() === 'timer'
+            ? Math.ceil((clock.totalRemaining() ?? clock.remaining()) - 0.001)
+            : clock.total(),
+        );
+      case 'next-part':
+        return undefined;
     }
   }
 
@@ -280,7 +290,9 @@ export class ActiveListener {
     const t = this.t().listener.feedback;
     const duration = this.t().units.duration;
     return [
-      t.timer(duration(program.workSeconds)),
+      program.rounds > 0
+        ? t.timerRounds(program.rounds, duration(program.workSeconds))
+        : t.timer(duration(program.workSeconds)),
       program.restSeconds > 0 ? t.withRest(duration(program.restSeconds)) : '',
       program.switchSeconds > 0 ? t.withSwitch(duration(program.switchSeconds)) : '',
     ]
@@ -288,28 +300,10 @@ export class ActiveListener {
       .join(', ');
   }
 
-  /** Speaks what's left of a countdown, or the stopwatch's round time. */
-  private announceTime(): string {
-    const clock = this.clock;
-    if (clock.status() === 'idle') {
-      return this.t().listener.feedback.nothingRunning;
-    }
-    const seconds =
-      clock.mode() === 'timer' ? Math.ceil(clock.remaining() - 0.001) : Math.floor(clock.elapsed());
-    // Only the duration, without command words, so hearing itself can't trigger a command.
-    const text = this.t().units.duration(seconds);
-    this.player.speak(text, this.i18n.locale());
-    this.spokenSeconds = seconds;
-    return text;
-  }
-
-  /** Whether the phrase is the echo of the time the app just spoke, which isn't worth a reply. */
-  private isOwnSpeech(alternatives: readonly string[]): boolean {
-    const spoken = this.spokenSeconds;
-    this.spokenSeconds = undefined;
-    return (
-      spoken !== undefined &&
-      alternatives.some((heard) => parseSpokenDuration(tokenize(heard)) === spoken)
-    );
+  /** Speaks what's left of a countdown, or the stopwatch's time. */
+  private announceTime(seconds: number): string {
+    return this.clock.status() === 'idle'
+      ? this.t().listener.feedback.nothingRunning
+      : this.voice.say(this.t().units.duration(Math.floor(seconds)));
   }
 }

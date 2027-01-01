@@ -9,6 +9,7 @@ import {
   TimerCue,
   SPRINT_SECONDS,
   buildTimerPlan,
+  lengthenPhase,
   intervalAt,
   phaseAt,
 } from './timer-plan';
@@ -405,5 +406,23 @@ describe('round info', () => {
     for (const at of times(plan.cues, 'round-info')) {
       expect(callouts.filter((time) => time > at - 2 && time < at + 3)).toEqual([]);
     }
+  });
+});
+
+describe('lengthenPhase', () => {
+  it('moves everything after the break, and its countdown', () => {
+    const settings = { ...BASE, prepSeconds: 0, rounds: 2, calloutsEnabled: false };
+    const plan = buildTimerPlan({ ...settings, countdownSeconds: 3 });
+    const rest = plan.phases[1];
+    const longer = lengthenPhase(plan, rest, 30);
+
+    expect(longer.duration).toBe(plan.duration + 30);
+    expect(longer.phases[0]).toEqual(plan.phases[0]);
+    expect(longer.phases[1]).toEqual({ ...rest, end: rest.end + 30 });
+    expect(longer.phases[2].start).toBe(rest.end + 30);
+    const inFirstRound = (at: number) => at <= rest.start;
+    expect(longer.cues).toEqual(
+      plan.cues.map((cue) => ({ ...cue, at: inFirstRound(cue.at) ? cue.at : cue.at + 30 })),
+    );
   });
 });

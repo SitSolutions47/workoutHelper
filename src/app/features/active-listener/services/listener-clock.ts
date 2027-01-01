@@ -7,7 +7,7 @@ import {
   SOUNDS_BY_ID,
   toPlayableSound,
 } from '../../sound-timer/sounds/sound-catalog';
-import { ClockMode } from '../model/voice-command';
+import { ClockMode } from '../../voice-control/model/voice-command';
 
 const TICK_MS = 100;
 /** Signals overdue by more than this (e.g. after the browser throttled the page) stay silent. */
@@ -24,6 +24,8 @@ export interface TimerProgram {
   readonly restSeconds: number;
   /** A switch signal every this many seconds within a round; 0 for none. */
   readonly switchSeconds: number;
+  /** After this many rounds, the timer is over; 0 to go on until told otherwise. */
+  readonly rounds: number;
 }
 
 /** Position within the sections a round is split into by switches. */
@@ -52,8 +54,8 @@ type ClockEvent = keyof typeof EVENT_SOUNDS;
 
 /**
  * The voice-controlled clock: a countdown for rounds and breaks, or a stopwatch with rounds.
- * A timer with a break alternates rounds and breaks until told otherwise, and switch signals can
- * split rounds into sections. Every change is confirmed with a sound, since the user may not be
+ * A timer with a break alternates rounds and breaks, for a number of rounds or until told otherwise,
+ * and switch signals can split rounds into sections. Every change is confirmed with a sound, since the user may not be
  * looking at the screen. Provided by the page, so leaving the page stops the clock.
  */
 @Service({ autoProvided: false })
@@ -95,6 +97,17 @@ export class ListenerClock {
   readonly total = computed(
     () => this._laps().reduce((sum, lap) => sum + lap, 0) + this._elapsed(),
   );
+  /** Time until all rounds are over; `undefined` if they go on endlessly. */
+  readonly totalRemaining = computed(() => {
+    const program = this._program();
+    if (this._mode() !== 'timer' || !program || program.rounds === 0) {
+      return undefined;
+    }
+    const roundsLeft = Math.max(0, program.rounds - this._round());
+    // During a break, that one is already counted.
+    const breaksLeft = Math.max(0, roundsLeft - (this._phase() === 'rest' ? 1 : 0));
+    return this.remaining() + roundsLeft * program.workSeconds + breaksLeft * program.restSeconds;
+  });
   /** Where the current round is between its switches; `undefined` without switches. */
   readonly section = computed<RoundSection | undefined>(() => {
     const every = this._switchSeconds();
@@ -145,21 +158,28 @@ export class ListenerClock {
             workSeconds: changes.workSeconds,
             restSeconds: changes.restSeconds ?? 0,
             switchSeconds: changes.switchSeconds ?? 0,
+            rounds: changes.rounds ?? 0,
           }
         : {
             workSeconds: last?.workSeconds ?? 0,
             restSeconds: changes.restSeconds ?? last?.restSeconds ?? 0,
             switchSeconds: changes.switchSeconds ?? last?.switchSeconds ?? 0,
+            rounds: changes.rounds ?? last?.rounds ?? 0,
           };
     if (program.workSeconds <= 0) {
       return false;
     }
     const nextRound =
       this._mode() === 'timer' && (this._phase() === 'rest' || this._status() === 'finished');
+    // A set number of rounds is always counted from the first one.
     const round =
-      this._mode() !== 'timer' ? 1 : nextRound ? this._round() + 1 : Math.max(1, this._round());
+      this._mode() !== 'timer' || program.rounds > 0
+        ? 1
+        : nextRound
+          ? this._round() + 1
+          : Math.max(1, this._round());
     this._program.set(program);
-    this._cycling.set(program.restSeconds > 0);
+    this._cycling.set(program.restSeconds > 0 || program.rounds > 1);
     this._switchSeconds.set(program.switchSeconds);
     this._laps.set([]);
     this.begin('timer', 'work', program.workSeconds, round, 'roundStart');
@@ -227,6 +247,30 @@ export class ListenerClock {
     }
   }
 
+  /** Ends the current round or break early. Returns `false` if nothing is counted down. */
+  skip(): boolean {
+    if (this._mode() !== 'timer' || !this.isActive()) {
+      return false;
+    }
+    this.nextPhase(0);
+    return true;
+  }
+
+  /**
+   * Makes the current countdown longer; one that is over goes on. Returns `false` if there is
+   * none.
+   */
+  extend(seconds: number): boolean {
+    if (this._mode() !== 'timer' || seconds <= 0) {
+      return false;
+    }
+    this._duration.update((duration) => duration + seconds);
+    if (this._status() === 'finished') {
+      this.run();
+    }
+    return true;
+  }
+
   /**
    * Starts over: the stopwatch from zero, or the current countdown from its full length. Returns
    * `false` if there's nothing to restart.
@@ -241,7 +285,9 @@ export class ListenerClock {
       this.begin('stopwatch', 'work', 0, 1, 'roundStart');
       return true;
     }
-    if (target === 'timer' && this._mode() === 'timer') {
+    // Once all of a set number of rounds are over, it's about all of them.
+    const isOver = this._status() === 'finished' && (this._program()?.rounds ?? 0) > 0;
+    if (target === 'timer' && this._mode() === 'timer' && !isOver) {
       const phase = this._phase();
       const event = phase === 'work' ? 'roundStart' : 'restStart';
       this.begin('timer', phase, this._duration(), this._round(), event);
@@ -341,7 +387,8 @@ export class ListenerClock {
   private nextPhase(overflow: number): boolean {
     const program = this._program();
     const late = overflow > LATE_TOLERANCE_SECONDS;
-    if (!this._cycling() || !program) {
+    const isLast = !!program && program.rounds > 0 && this._round() >= program.rounds;
+    if (!this._cycling() || !program || isLast) {
       this.clearTick();
       this.elapsedBeforeResume = this._duration();
       this._elapsed.set(this._duration());
@@ -349,7 +396,7 @@ export class ListenerClock {
       this.play(this._phase() === 'work' ? 'timeUp' : 'restOver', late);
       return false;
     }
-    if (this._phase() === 'work') {
+    if (this._phase() === 'work' && program.restSeconds > 0) {
       this.enter('rest', program.restSeconds, this._round(), overflow);
       this.play('timeUp', late);
     } else {
@@ -357,6 +404,10 @@ export class ListenerClock {
       this.play('roundStart', late);
     }
     return true;
+  }
+
+  private isActive(): boolean {
+    return this._status() === 'running' || this._status() === 'paused';
   }
 
   private signalSwitch(elapsed: number): void {

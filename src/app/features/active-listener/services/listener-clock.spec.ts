@@ -186,6 +186,42 @@ describe('ListenerClock', () => {
       expect(clock.round()).toBe(3);
     });
 
+    it('ends after a set number of rounds, and starts over from the first', () => {
+      clock.startTimer({ workSeconds: 10, restSeconds: 5, rounds: 3 });
+      expect(clock.totalRemaining()).toBe(40);
+      advance(12);
+      expect(clock.phase()).toBe('rest');
+      expect(Math.round(clock.totalRemaining() ?? 0)).toBe(28);
+      advance(29);
+      expect(clock.status()).toBe('finished');
+      expect(clock.round()).toBe(3);
+
+      clock.restart();
+      expect(clock.status()).toBe('running');
+      expect(clock.round()).toBe(1);
+    });
+
+    it('repeats rounds without breaks', () => {
+      clock.startTimer({ workSeconds: 10, rounds: 2 });
+      advance(11);
+      expect(clock.status()).toBe('running');
+      expect(clock.round()).toBe(2);
+      advance(10);
+      expect(clock.status()).toBe('finished');
+    });
+
+    it('skips and extends what is counted down', () => {
+      clock.startTimer({ workSeconds: 10, restSeconds: 5 });
+      expect(clock.skip()).toBe(true);
+      expect(clock.phase()).toBe('rest');
+      expect(clock.extend(10)).toBe(true);
+      advance(12);
+      expect(clock.phase()).toBe('rest');
+      clock.reset();
+      expect(clock.skip()).toBe(false);
+      expect(clock.extend(10)).toBe(false);
+    });
+
     it('ends with a single timer', () => {
       clock.startTimer({ workSeconds: 10, restSeconds: 5 });
       clock.startTimer({ workSeconds: 10 });
@@ -249,7 +285,12 @@ describe('ListenerClock', () => {
     clock.reset();
 
     expect(clock.startTimer({ switchSeconds: 20 })).toBe(true);
-    expect(clock.program()).toEqual({ workSeconds: 60, restSeconds: 30, switchSeconds: 20 });
+    expect(clock.program()).toEqual({
+      workSeconds: 60,
+      restSeconds: 30,
+      switchSeconds: 20,
+      rounds: 0,
+    });
     expect(clock.cycling()).toBe(true);
   });
 

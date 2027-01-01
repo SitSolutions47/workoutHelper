@@ -15,12 +15,16 @@ export interface PlayableSound {
   /** Reads the audio from somewhere other than `url`, e.g. from the device's storage. */
   readonly load?: () => Promise<ArrayBuffer>;
   readonly fallback: SoundFallback;
+  /** What can be heard in it, if the fallback doesn't tell. */
+  readonly words?: string;
 }
 
 /** How long a workout start waits for sound files; fallbacks stand in for ones still loading. */
 const PRELOAD_TIMEOUT_MS = 1500;
 /** How long allowed audio takes to start at most, e.g. with Bluetooth headphones. */
 const AUDIO_START_TIMEOUT_MS = 600;
+/** Until then, speech recognition has delivered what it heard of something the app said. */
+const ECHO_MS = 8000;
 
 interface LoadedSound {
   readonly buffer: AudioBuffer;
@@ -46,6 +50,7 @@ export class SoundPlayer {
   private readonly sounds = new Map<string, LoadedSound | null>();
   private readonly loading = new Map<string, Promise<void>>();
   private readonly playing = new Set<AudioBufferSourceNode>();
+  private said: { readonly text: string; readonly at: number }[] = [];
 
   constructor() {
     const document = this.window?.document;
@@ -109,6 +114,9 @@ export class SoundPlayer {
 
   /** Plays sounds one right after the other, like the words of a sentence. */
   playSequence(sounds: readonly PlayableSound[], channel: SoundChannel): void {
+    for (const { words, fallback } of sounds) {
+      this.remember(words ?? (fallback.kind === 'speech' ? fallback.text : ''));
+    }
     const { context, output } = this;
     const loaded = sounds.map((sound) => this.sounds.get(sound.url)).filter((sound) => !!sound);
     if (!context || !output || loaded.length < sounds.length) {
@@ -178,6 +186,24 @@ export class SoundPlayer {
 
   /** Speaks `text` with the device's speech synthesis, in the given BCP 47 locale. */
   speak(text: string, locale: string, channel: SoundChannel = 'callouts'): void {
+    this.remember(text);
+    this.utter(text, locale, channel);
+  }
+
+  /** What was said in the last seconds. The microphone hears that too, see `withoutOwnSpeech`. */
+  recentlySaid(): string[] {
+    const since = Date.now() - ECHO_MS;
+    return this.said.filter(({ at }) => at >= since).map(({ text }) => text);
+  }
+
+  private remember(text: string): void {
+    const since = Date.now() - ECHO_MS;
+    if (text !== '') {
+      this.said = [...this.said.filter(({ at }) => at >= since), { text, at: Date.now() }];
+    }
+  }
+
+  private utter(text: string, locale: string, channel: SoundChannel): void {
     if (!this.window || !('speechSynthesis' in this.window)) {
       return;
     }
@@ -198,7 +224,7 @@ export class SoundPlayer {
 
   private playFallback(fallback: SoundFallback, channel: SoundChannel): void {
     if (fallback.kind === 'speech') {
-      this.speak(fallback.text, fallback.locale, channel);
+      this.utter(fallback.text, fallback.locale, channel);
     } else if (this.context && this.output) {
       const gain = this.context.createGain();
       gain.gain.value = this.gainOf(channel);

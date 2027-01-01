@@ -1,9 +1,13 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { SoundPlayer } from '../../core/audio/sound-player';
+import { Volume } from '../../core/audio/volume';
 import { RecognizerError, SpeechRecognizer } from '../../core/speech/speech-recognizer';
 import { ScreenWakeLock } from '../../core/wake-lock/screen-wake-lock';
+import { DEFAULT_TIMER_SETTINGS } from '../sound-timer/model/timer-settings';
+import { Favorites } from '../sound-timer/services/favorites';
+import { TimerSession } from '../sound-timer/services/timer-session';
 import { ActiveListener } from './active-listener';
 
 class RecognizerStub {
@@ -34,18 +38,26 @@ class SoundPlayerStub {
   unlock(): void {}
   async preload(): Promise<void> {}
   play(): void {}
+  playSequence(): void {}
+  silence(): void {}
   speak(text: string): void {
     this.spoken.push(text);
+  }
+  recentlySaid(): string[] {
+    return this.spoken;
   }
 }
 
 class WakeLockStub {
-  active = false;
-  async request(): Promise<void> {
-    this.active = true;
+  private readonly owners = new Set<object>();
+  get active(): boolean {
+    return this.owners.size > 0;
   }
-  async release(): Promise<void> {
-    this.active = false;
+  async request(owner: object): Promise<void> {
+    this.owners.add(owner);
+  }
+  async release(owner: object): Promise<void> {
+    this.owners.delete(owner);
   }
 }
 
@@ -221,7 +233,72 @@ describe('ActiveListener', () => {
     await create();
     await startListening();
     fixture.destroy();
+    await new Promise((resolve) => setTimeout(resolve));
 
     expect(recognizer.listening()).toBe(false);
+  });
+
+  it('starts saved timers and workouts by name', async () => {
+    const favorites = TestBed.inject(Favorites);
+    favorites.create({ ...DEFAULT_TIMER_SETTINGS, rounds: 7 }, { name: 'Sparring' });
+    const session = TestBed.inject(TimerSession);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    await create();
+    expect(text('.names')).toContain('Sparring');
+    expect(text('.names')).toContain('Tabata');
+
+    await startListening();
+    await hear('Starte Sparring');
+    expect(text('.feedback-message')).toBe('„Sparring“ gestartet');
+    expect(session.program()).toMatchObject({ kind: 'timer', name: 'Sparring' });
+    expect(navigate).toHaveBeenCalledWith('/timer/run');
+
+    await hear('Starte Workout Tabata');
+    expect(session.program()).toMatchObject({ kind: 'workout', workout: { name: 'Tabata' } });
+    session.stop();
+  });
+
+  it('asks back when a name is unknown or fits several', async () => {
+    const favorites = TestBed.inject(Favorites);
+    favorites.create(DEFAULT_TIMER_SETTINGS, { name: 'Technik Freitag' });
+    favorites.create(DEFAULT_TIMER_SETTINGS, { name: 'Technik Montag' });
+    await create();
+    await startListening();
+    await hear('Starte Technik');
+    expect(text('.feedback-message')).toBe(
+      'Mehrere passen: Technik Montag, Technik Freitag. Sag den ganzen Namen.',
+    );
+    await hear('Starte Yoga');
+    expect(text('.feedback-message')).toBe('Kein Timer oder Workout namens „Yoga“ gefunden.');
+  });
+
+  it('counts a set number of rounds', async () => {
+    await create();
+    await startListening();
+    await hear('6 Runden 3 Minuten, 1 Minute Pause');
+
+    expect(text('.feedback-message')).toBe('Timer: 6 × 3 Minuten, Pause 1 Minute');
+    expect(text('.clock-label')).toBe('Timer · Runde 1 von 6');
+    expect(text('.clock-program')).toBe('6 × 3:00 · Pause 1:00');
+
+    await hear('Gesamtzeit');
+    await hear('Welche Runde');
+    expect(player.spoken).toEqual(['23 Minuten', 'Runde 1 von 6']);
+  });
+
+  it('changes the volume of everything', async () => {
+    await create();
+    await startListening();
+    await hear('lauter');
+    expect(text('.feedback-message')).toBe('Lautstärke 120\u00a0%');
+    expect(TestBed.inject(Volume).percent('signals')).toBe(120);
+  });
+
+  it('stops listening on request', async () => {
+    await create();
+    await startListening();
+    await hear('Zuhören beenden');
+    expect(recognizer.listening()).toBe(false);
+    expect(text('.feedback-message')).toBe('Hört nicht mehr zu');
   });
 });

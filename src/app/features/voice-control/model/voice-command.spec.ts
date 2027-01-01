@@ -207,3 +207,120 @@ describe('parseVoiceCommand', () => {
     ]);
   });
 });
+
+describe('parseVoiceCommand: rounds', () => {
+  it('limits the rounds', () => {
+    const program: VoiceCommand = { kind: 'timer', seconds: 180, restSeconds: 60, rounds: 6 };
+    expectCommands([
+      ['6 Runden 3 Minuten, 1 Minute Pause', program],
+      ['Timer sechs Runden à 3 Minuten mit 1 Minute Pause', program],
+      ['6 mal 3 Minuten mit einer Minute Pause', program],
+      ['Starte 6 x 3 Minuten, Pause 1 Minute', program],
+      ['Timer 3 Minuten, 1 Minute Pause, 6 Runden', program],
+      ['6 rounds of 3 minutes with 1 minute rest', program],
+      ['six times three minutes, one minute break', program],
+      ['12 Runden 2 Minuten', { kind: 'timer', seconds: 120, rounds: 12 }],
+      ['12 mal 2 Minuten 30', { kind: 'timer', seconds: 150, rounds: 12 }],
+      ['12x2 Minuten', { kind: 'timer', seconds: 120, rounds: 12 }],
+      ['Timer mit 8 Runden', { kind: 'timer', seconds: undefined, rounds: 8 }],
+    ]);
+  });
+
+  it('tells rounds and breaks apart without a comma', () => {
+    const program: VoiceCommand = { kind: 'timer', seconds: 180, restSeconds: 30 };
+    expectCommands([
+      ['Timer 3 Minuten 30 Sekunden Pause', program],
+      ['6 Runden 3 Minuten 30 Sekunden Pause', { ...program, rounds: 6 }],
+      ['Starte 6 mal 3 Minuten und 30 Sekunden Pause', { ...program, rounds: 6 }],
+      ['6 times three minutes thirty seconds break', { ...program, rounds: 6 }],
+      [
+        'Timer 3 Minuten 30 Sekunden 1 Minute Pause',
+        { kind: 'timer', seconds: 210, restSeconds: 60 },
+      ],
+      ['Pause 1 Minute 30 Sekunden', { kind: 'rest', seconds: 90 }],
+      ['1 Minute 30 Sekunden Pause', { kind: 'rest', seconds: 90 }],
+    ]);
+  });
+
+  it('does not take other numbers for rounds', () => {
+    expectCommands([
+      ['3 Minuten Runden 1 Minute Pause', { kind: 'timer', seconds: 180, restSeconds: 60 }],
+      ['Timer 3 mal', undefined],
+      ['6 Runden', undefined],
+    ]);
+  });
+});
+
+describe('parseVoiceCommand: during a training', () => {
+  it('understands what to do with the time', () => {
+    expectCommands([
+      ['30 Sekunden länger', { kind: 'extend', seconds: 30 }],
+      ['Pause um eine Minute verlängern', { kind: 'extend', seconds: 60 }],
+      ['plus 10 Sekunden', { kind: 'extend', seconds: 10 }],
+      ['30 more seconds', { kind: 'extend', seconds: 30 }],
+      ['add one minute', { kind: 'extend', seconds: 60 }],
+      ['Überspringen', { kind: 'skip' }],
+      ['Pause überspringen', { kind: 'skip' }],
+      ['Nächster Teil', { kind: 'next-part' }],
+      ['Nächste Runde', { kind: 'new-round' }],
+      ['Welche Runde ist das', { kind: 'which-round' }],
+      ['Wie viele Runden noch', { kind: 'which-round' }],
+      ['Wie lange noch insgesamt', { kind: 'total' }],
+      ['Wie viel Zeit noch', { kind: 'time' }],
+    ]);
+  });
+
+  it('understands what to do with the app', () => {
+    expectCommands([
+      ['lauter', { kind: 'louder' }],
+      ['mach mal leiser', { kind: 'quieter' }],
+      ['turn it up', { kind: 'louder' }],
+      ['Zuhören beenden', { kind: 'stop-listening' }],
+      ['stop listening', { kind: 'stop-listening' }],
+    ]);
+  });
+
+  it('asks for a saved timer', () => {
+    expectCommands([
+      ['Starte Sparring', { kind: 'start', name: 'Sparring' }],
+      ['Timer Sparring', { kind: 'start', name: 'Sparring' }],
+      ['Starte Profi 12 mal 3', { kind: 'start', name: 'Profi 12 mal 3' }],
+      ['Starte den letzten Timer', { kind: 'start-last' }],
+      ['start last timer', { kind: 'start-last' }],
+      ['Los geht’s', { kind: 'resume' }],
+      ['Starte bitte', { kind: 'resume' }],
+    ]);
+  });
+
+  it('only takes clear commands when asked to be strict', () => {
+    const strict = (transcript: string) => parseVoiceCommand(transcript, { strict: true })?.kind;
+    for (const talk of [
+      'Die Runde war gut',
+      'Letzte Runde',
+      'Noch eine Runde',
+      'In der Pause was trinken',
+      'Weiter so Junge',
+      'Neue Kombination probieren',
+      'Zeit für die Deckung',
+      'Stopp nicht so hart',
+      'total gut',
+      '30 Sekunden noch',
+    ]) {
+      expect(strict(talk), talk).toBeUndefined();
+    }
+    for (const [command, kind] of [
+      ['Stopp', 'pause'],
+      ['Mach mal Pause bitte', 'pause'],
+      ['Weiter geht es', 'resume'],
+      ['Nächste Runde', 'new-round'],
+      ['Training beenden', 'reset'],
+      ['Wie lange geht es noch', 'time'],
+      ['In welcher Runde sind wir', 'which-round'],
+      ['Pause 30 Sekunden länger', 'extend'],
+      ['Ton lauter', 'louder'],
+      ['how long is left', 'time'],
+    ]) {
+      expect(strict(command), command).toBe(kind);
+    }
+  });
+});

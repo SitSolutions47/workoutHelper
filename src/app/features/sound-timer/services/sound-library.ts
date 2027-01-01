@@ -75,6 +75,7 @@ export class SoundLibrary {
         return data;
       },
       fallback: { kind: 'tone', tone: 'double-beep' },
+      words: this.label(sound),
     };
   }
 

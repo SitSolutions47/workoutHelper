@@ -65,33 +65,49 @@ automatically, except for the ones listed as `DEVICE_KEYS` in `features/backup/m
 
 ### Active Listener (voice control)
 
-A timer and stopwatch you control by voice, hands-free, in German or English. Tap **Start
-listening** once, then just say what you need:
+A timer and stopwatch you control by voice, hands-free, in German or English. Saved timers and
+workouts can be started by their name as well. Tap **Start listening** once, then just say what you
+need:
 
 | Say (German / English)                                                          | Does                                                                       |
 | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| „Starte Sparring“, „Workout Tabata“ / "Start Sparring", "Workout Tabata"        | Starts the favorite or workout of that name, or a ready-made workout       |
+| „Starte letzten Timer“ / "Start last timer"                                     | Starts the timer used last                                                 |
 | „Timer 3 Minuten“ / "Start timer 3 minutes"                                     | Counts a round down; without a length, reuses the last one                 |
-| „Timer 3 Minuten, 1 Minute Pause“ / "Timer 3 minutes, 1 minute break"           | Rounds and breaks take turns, endlessly, counting the rounds               |
+| „6 Runden 3 Minuten, 1 Minute Pause“ / "6 rounds of 3 minutes, 1 minute break"  | Rounds and breaks take turns; endlessly if no number of rounds is given    |
 | „Timer 3 Minuten mit 30er Wechsel“ / "Timer 3 minutes, switch every 30 seconds" | Splits each round with a signal every 30 seconds                           |
 | „Mit 30er Wechsel“ / "Switch every 30 seconds"                                  | Adds switches to what's running (timer or stopwatch)                       |
 | „Pause 1 Minute“ / "Break 1 minute"                                             | Counts a single break down; in a timer with breaks, the next round follows |
 | „Stoppuhr starten“ / "Start stopwatch"                                          | Starts the stopwatch from zero                                             |
-| „Neue Runde“ / "New round"                                                      | Next round: restarts the countdown, or takes a stopwatch lap               |
 | „Pause“, „Stopp“ / "Pause", "Stop"                                              | Pauses                                                                     |
 | „Weiter“ / "Continue", "Resume"                                                 | Resumes                                                                    |
-| „Stoppuhr neu starten“ / "Restart stopwatch"                                    | Starts over; "Restart" alone restarts whatever is running                  |
-| „Zeit“ / "Time"                                                                 | Speaks the time left, or the stopwatch time                                |
-| „Zurücksetzen“ / "Reset"                                                        | Clears everything                                                          |
+| „Nächste Runde“ / "Next round"                                                  | Goes to the next round, or takes a stopwatch lap                           |
+| „Überspringen“ / "Skip"                                                         | Ends the round or break early                                              |
+| „Nächster Teil“ / "Next part"                                                   | Goes to the next part of a workout                                         |
+| „30 Sekunden länger“ / "30 seconds longer"                                      | Extends the break or countdown                                             |
+| „Zeit“, „Gesamtzeit“, „Welche Runde?“ / "Time", "Total time", "Which round?"    | Speaks the time left, the time until the end, or the round                 |
+| „Nochmal“, „Stoppuhr neu starten“ / "Restart", "Restart stopwatch"              | Starts over                                                                |
+| „Beenden“, „Zurücksetzen“ / "End", "Reset"                                      | Ends everything                                                            |
+| „Lauter“, „Leiser“ / "Louder", "Quieter"                                        | Changes the volume of callouts and signals                                 |
+| „Zuhören beenden“ / "Stop listening"                                            | Turns the microphone off                                                   |
 
 - Durations are understood as digits or words: „1 Minute 30“, „eineinhalb Minuten“, "thirty
   seconds", "1:30", „30er“ or „Dreißiger“ (seconds)
 - In one phrase, each duration gets its meaning from the word next to it: „Timer 3 Minuten“,
   „1 Minute Pause“, „30er Wechsel“, „Wechsel alle 30 Sekunden“. Break and switches combine:
   „Timer 3 Minuten mit 30er Wechsel und 1 Minute Pause“
+- Names don't have to be recognized letter by letter: words that sound alike count, and a part of the
+  name is enough if only one fits. Numbers have to be right („12 mal 3“ finds "12 × 3:00"). If
+  several names fit, the app asks for the full name
 - Every command is confirmed with a sound (bell, beep); a countdown ends with the triple bell
 - Commands in both languages are always understood; the recognizer listens in the app language,
   so the other language works best for words both share ("Timer", "Stopp", "Pause")
 - Words that aren't a command are ignored, so talking during a workout does nothing
+
+**During a training**, the microphone button at the top switches voice control on; after starting
+something by name, it's on already. Since people talk there, only phrases that hold nothing but a
+command count. Ending, starting over and starting something else need a „Stopp“ first. What the app
+says itself is taken out of what the microphone heard, so its own "Round 3 of 6" changes nothing.
 
 ## Development
 
@@ -126,8 +142,11 @@ src/app/
     training-log/ the log and its entries
     share/       QR codes, files and links for timers and workouts
     active-listener/ the voice-controlled timer and stopwatch
-      model/       pure parsers: spoken durations and voice commands (German + English)
       services/    the clock (countdown, break, stopwatch with rounds)
+    voice-control/ voice commands on every page that takes them
+      model/       pure parsers: durations, commands (German + English), names, the app's own speech
+      services/    listening and general commands, commands for a running training
+      voice-toggle/  microphone button on the run screen
 tools/sounds/    scripts that generate public/sounds (see its README)
 ```
 
@@ -169,5 +188,5 @@ bells have separate volumes; what counts is what a sound is used for, not what i
 - Voice control uses the browser's Web Speech API: Chrome, Edge and Safari support it, Firefox
   doesn't. Chrome sends the audio to Google's speech service, so it needs a network connection.
   The microphone needs a secure context (https or localhost) and the user's permission.
-- Recognition stops while the page is hidden or the screen is locked; the Active Listener keeps the
-  screen awake while listening and resumes listening when the page is shown again.
+- Recognition stops while the page is hidden or the screen is locked; the screen therefore stays awake
+  while the app is listening, and listening resumes when the page is shown again.

@@ -47,16 +47,16 @@
   }
 
   <section class="card listen">
-    @if (supported) {
+    @if (voice.supported) {
       <button
         type="button"
         class="button listen-button"
-        [class.button--primary]="!listening()"
-        [class.button--secondary]="listening()"
+        [class.button--primary]="!voice.listening()"
+        [class.button--secondary]="voice.listening()"
         aria-describedby="listener-language-hint"
         (click)="toggleListening()"
       >
-        @if (listening()) {
+        @if (voice.listening()) {
           <app-icon name="mic-off" />
           {{ t().listener.stop }}
         } @else {
@@ -64,13 +64,13 @@
           {{ t().listener.start }}
         }
       </button>
-      @if (listening()) {
+      @if (voice.listening()) {
         <p class="listening">
           <span class="listening-dot" aria-hidden="true"></span>
           {{ t().listener.listening }}
         </p>
       }
-      @if (error(); as error) {
+      @if (voice.error(); as error) {
         <p class="error-text" role="alert">{{ t().listener.errors[error] }}</p>
       }
       <p id="listener-language-hint" class="hint">{{ t().listener.languageHint }}</p>
@@ -78,7 +78,7 @@
       <p class="error-text">{{ t().listener.unsupported }}</p>
     }
     <div class="feedback" aria-live="polite">
-      @if (feedback(); as current) {
+      @if (voice.feedback(); as current) {
         @if (current.heard) {
           <span class="heard">{{ t().listener.heard(current.heard) }}</span>
         }
@@ -103,17 +103,39 @@
     </section>
   }
 
+  @if (voice.supported) {
+    <section class="card names" aria-labelledby="listener-names-heading">
+      <h2 id="listener-names-heading" class="section-heading">{{ t().voice.namesHeading }}</h2>
+      <p>{{ t().voice.namesHint }}</p>
+      <dl class="commands">
+        <div>
+          <dt class="command-say">{{ t().voice.ownNames }}</dt>
+          <dd class="command-does">{{ ownNames() || t().voice.noOwnNames }}</dd>
+        </div>
+        @if (templateNames(); as names) {
+          <div>
+            <dt class="command-say">{{ t().templates.heading }}</dt>
+            <dd class="command-does">{{ names }}</dd>
+          </div>
+        }
+      </dl>
+    </section>
+  }
+
   <section class="card" aria-labelledby="listener-commands-heading">
     <h2 id="listener-commands-heading" class="section-heading">
       {{ t().listener.commandsHeading }}
     </h2>
-    <dl class="commands">
-      @for (command of t().listener.commands; track command.say) {
-        <div>
-          <dt class="command-say">{{ command.say }}</dt>
-          <dd class="command-does">{{ command.does }}</dd>
-        </div>
-      }
-    </dl>
+    @for (group of t().listener.commandGroups; track group.heading) {
+      <h3 class="commands-heading">{{ group.heading }}</h3>
+      <dl class="commands">
+        @for (command of group.commands; track command.say) {
+          <div>
+            <dt class="command-say">{{ command.say }}</dt>
+            <dd class="command-does">{{ command.does }}</dd>
+          </div>
+        }
+      </dl>
+    }
   </section>
 </main>

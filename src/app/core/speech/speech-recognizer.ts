@@ -33,6 +33,9 @@ const FATAL_ERRORS: Partial<Record<SpeechRecognitionErrorCode, RecognizerError>>
 /** Errors that are part of normal operation: silence, or a session ended on purpose. */
 const HARMLESS_ERRORS: ReadonlySet<SpeechRecognitionErrorCode> = new Set(['no-speech', 'aborted']);
 
+/** Names are often only right in one of the later ones. */
+const MAX_ALTERNATIVES = 5;
+
 /** Failed sessions in a row after which the recognizer is reported as unavailable. */
 const FAILURES_TO_REPORT = 3;
 const MAX_RETRY_DELAY_MS = 8000;
@@ -85,7 +88,7 @@ export class SpeechRecognizer {
     recognition.lang = lang;
     recognition.continuous = false;
     recognition.interimResults = false;
-    recognition.maxAlternatives = 3;
+    recognition.maxAlternatives = MAX_ALTERNATIVES;
     recognition.onresult = (event) => this.handleResult(event);
     recognition.onerror = (event) => this.handleError(event.error);
     recognition.onend = () => this.scheduleRestart();

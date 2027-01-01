@@ -282,6 +282,26 @@ function pickSound(
   return candidates[Math.min(candidates.length - 1, Math.floor(random() * candidates.length))];
 }
 
+/** The same plan with a break, or the time before the first round, that lasts longer. */
+export function lengthenPhase(plan: TimerPlan, phase: TimerPhase, seconds: number): TimerPlan {
+  const later = (time: number) => (time >= phase.end ? time + seconds : time);
+  const cues = plan.cues.map((cue) => {
+    // The countdown moves along, also when it has already begun.
+    const isCountdown = cue.kind === 'countdown' && cue.at > phase.start && cue.at < phase.end;
+    return { ...cue, at: isCountdown ? cue.at + seconds : later(cue.at) };
+  });
+  return {
+    ...plan,
+    duration: plan.duration + seconds,
+    phases: plan.phases.map((other) => ({
+      ...other,
+      start: later(other.start),
+      end: later(other.end),
+    })),
+    cues: cues.sort((a, b) => a.at - b.at),
+  };
+}
+
 export function phaseAt(plan: TimerPlan, elapsed: number): TimerPhase | undefined {
   return plan.phases.find((phase) => elapsed >= phase.start && elapsed < phase.end);
 }

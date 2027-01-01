@@ -14,13 +14,16 @@ import { I18n } from '../../../core/i18n/i18n';
 import { BackNavigation } from '../../../core/navigation/back-navigation';
 import { Toaster } from '../../../core/toast/toaster';
 import { Icon } from '../../../shared/icon/icon';
+import { SessionCommands } from '../../voice-control/services/session-commands';
+import { VoiceControl } from '../../voice-control/services/voice-control';
+import { VoiceToggle } from '../../voice-control/voice-toggle/voice-toggle';
 import { SoundLibrary } from '../services/sound-library';
 import { TimerSession } from '../services/timer-session';
 
 /** Full-screen view of a running timer or workout. Leaving the page ends the training. */
 @Component({
   selector: 'app-timer-run',
-  imports: [Icon, RouterLink],
+  imports: [Icon, RouterLink, VoiceToggle],
   templateUrl: './timer-run.html',
   styleUrls: ['./timer-run.scss', './large-display.scss'],
   host: { '[class]': `'phase-' + phaseKind()`, '[class.large]': 'display.isOn()' },
@@ -31,6 +34,7 @@ export class TimerRun {
   private readonly library = inject(SoundLibrary);
   private readonly router = inject(Router);
   private readonly toaster = inject(Toaster);
+  protected readonly voice = inject(VoiceControl);
   protected readonly session = inject(TimerSession);
   protected readonly display = inject(LargeDisplay);
   protected readonly t = this.i18n.t;
@@ -183,8 +187,10 @@ export class TimerRun {
 
   constructor() {
     const closeDisplay = this.display.open();
+    const disconnectVoice = this.voice.connect(inject(SessionCommands).target(() => this.leave()));
     inject(DestroyRef).onDestroy(() => {
       closeDisplay();
+      disconnectVoice();
       this.end();
     });
     // Once finished, the pause button is gone; move focus to the next likely action.

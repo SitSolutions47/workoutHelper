@@ -75,6 +75,19 @@ describe('SoundPlayer', () => {
     expect(context.gains.map((node) => Math.round(node.gain.value * 100))).toEqual([16, 16, 32]);
   });
 
+  it('remembers for a few seconds what was said', () => {
+    vi.useFakeTimers();
+    const player = TestBed.inject(SoundPlayer);
+    const fallback = { kind: 'speech', text: 'Jab', locale: 'de-DE' } as const;
+    player.play({ url: 'jab.mp3', fallback }, 'callouts');
+    vi.advanceTimersByTime(5000);
+    player.play({ ...SOUND, words: 'Stopp' }, 'callouts');
+    player.speak('1 Minute', 'de-DE');
+    expect(player.recentlySaid()).toEqual(['Jab', 'Stopp', '1 Minute']);
+    vi.advanceTimersByTime(5000);
+    expect(player.recentlySaid()).toEqual(['Stopp', '1 Minute']);
+  });
+
   it('tells whether audio starts without a tap', async () => {
     vi.useFakeTimers();
     const player = TestBed.inject(SoundPlayer);
