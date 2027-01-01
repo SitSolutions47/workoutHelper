@@ -21,6 +21,14 @@ app-install-hint:not(:has(section)) {
   }
 }
 
+.quick-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  // The button is larger than its icon, which should line up with the edges.
+  margin: -0.5rem -0.75rem -0.5rem 0;
+}
+
 .quick-label {
   font-size: 1rem;
   font-weight: 600;
@@ -63,18 +71,6 @@ app-install-hint:not(:has(section)) {
   background: var(--phase-work-fg);
   color: var(--phase-work-bg);
   font-size: 1.25rem;
-}
-
-.group + .group {
-  margin-top: 1rem;
-}
-
-.group-title {
-  margin: 0 0 0.5rem;
-  color: var(--color-text-muted);
-  font-size: 1rem;
-  font-weight: 700;
-  overflow-wrap: anywhere;
 }
 
 .listener {

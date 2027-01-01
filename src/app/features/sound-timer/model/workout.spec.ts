@@ -7,7 +7,6 @@ import {
   createBreakStep,
   createTimerStep,
   exampleWorkout,
-  moveStep,
   parseWorkout,
   totalDuration,
   totalRounds,
@@ -45,21 +44,6 @@ describe('copyWorkout', () => {
     const [original] = workout.steps;
     expect(first.kind === 'timer' && original.kind === 'timer').toBe(true);
     expect(first).toEqual({ ...original, id: first.id });
-  });
-});
-
-describe('moveStep', () => {
-  const ids = (steps: readonly { id: string }[]) => steps.map((step) => step.id);
-  const [a, b, c] = workout.steps;
-
-  it('moves a step up or down', () => {
-    expect(ids(moveStep(workout.steps, 0, 1))).toEqual(ids([b, a, c]));
-    expect(ids(moveStep(workout.steps, 2, 0))).toEqual(ids([c, a, b]));
-  });
-
-  it('ignores moves beyond the ends', () => {
-    expect(moveStep(workout.steps, 0, -1)).toBe(workout.steps);
-    expect(moveStep(workout.steps, 2, 3)).toBe(workout.steps);
   });
 });
 

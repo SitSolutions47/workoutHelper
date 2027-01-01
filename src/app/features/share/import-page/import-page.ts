@@ -10,6 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { Translations } from '../../../core/i18n/de';
 import { I18n } from '../../../core/i18n/i18n';
 import { Toaster } from '../../../core/toast/toaster';
 import { Icon } from '../../../shared/icon/icon';
@@ -20,11 +21,11 @@ import {
   workoutSegments,
 } from '../../sound-timer/workout-timeline/timeline-segments';
 import { WorkoutTimeline } from '../../sound-timer/workout-timeline/workout-timeline';
-import { SharedPackage, UnpackResult, itemName } from '../model/shared-item';
+import { SharedEntry, SharedPackage, UnpackResult, itemName } from '../model/shared-item';
 import { CameraError, QrScanner } from '../services/qr-scanner';
 import { Sharing } from '../services/sharing';
 
-/** Receives a timer or workout from another device: by QR code, file or link. */
+/** Receives a timer, a workout or a group of them from another device: by QR code, file or link. */
 @Component({
   selector: 'app-import-page',
   imports: [Icon, PageHeader, WorkoutTimeline],
@@ -53,15 +54,22 @@ export class ImportPage {
     }
     const { item, sounds } = found;
     const t = this.t();
+    const isGroup = item.kind === 'group';
     return {
-      kind: item.kind === 'timer' ? t.import.timer : t.import.workout,
+      kind: isGroup ? t.import.group : item.kind === 'timer' ? t.import.timer : t.import.workout,
       name: itemName(item),
-      summary:
-        item.kind === 'timer'
-          ? summarizeSettings(item.settings, t)
-          : summarizeWorkout(item.workout, t),
-      segments:
-        item.kind === 'timer' ? timerSegments(item.settings) : workoutSegments(item.workout),
+      summary: isGroup ? t.import.groupSummary(item.entries.length) : summarizeEntry(item, t),
+      segments: isGroup
+        ? []
+        : item.kind === 'timer'
+          ? timerSegments(item.settings)
+          : workoutSegments(item.workout),
+      entries: isGroup
+        ? item.entries.map((entry) => ({
+            name: itemName(entry),
+            summary: summarizeEntry(entry, t),
+          }))
+        : [],
       sounds: sounds.length > 0 ? t.import.withSounds(sounds.length) : '',
     };
   });
@@ -156,4 +164,10 @@ export class ImportPage {
     // The controls used to open it are gone.
     afterNextRender(() => this.result()?.nativeElement.focus(), { injector: this.injector });
   }
+}
+
+function summarizeEntry(entry: SharedEntry, t: Translations): string {
+  return entry.kind === 'timer'
+    ? summarizeSettings(entry.settings, t)
+    : summarizeWorkout(entry.workout, t);
 }

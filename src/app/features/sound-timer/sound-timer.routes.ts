@@ -9,10 +9,10 @@ export const SOUND_TIMER_ROUTES: Routes = [
     loadComponent: () => import('./timer-setup/timer-setup').then((m) => m.TimerSetup),
   },
   {
-    path: 'presets',
-    title: 'presets',
-    loadComponent: () =>
-      import('./timer-presets-page/timer-presets-page').then((m) => m.TimerPresetsPage),
+    path: 'order',
+    title: 'order',
+    data: { kind: 'timers' },
+    loadComponent: () => import('./order-page/order-page').then((m) => m.OrderPage),
   },
   {
     path: 'run',

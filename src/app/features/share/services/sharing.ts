@@ -1,7 +1,6 @@
 import { DOCUMENT, Service, inject } from '@angular/core';
-import { createId } from '../../../core/id/create-id';
+import { Favorites } from '../../sound-timer/services/favorites';
 import { OWN_SOUND_LIMITS, SoundLibrary } from '../../sound-timer/services/sound-library';
-import { TimerPresets } from '../../sound-timer/services/timer-presets';
 import { Workouts } from '../../sound-timer/services/workouts';
 import { copyWorkout } from '../../sound-timer/model/workout';
 import {
@@ -9,6 +8,7 @@ import {
   SharedPackage,
   SharedSound,
   UnpackResult,
+  entriesOf,
   itemName,
   ownSoundIds,
   pack,
@@ -27,12 +27,12 @@ import {
 /** More would be far beyond any file this app writes. */
 const MAX_FILE_BYTES = 100 * 1024 * 1024;
 
-/** Turns timers and workouts into links and files for other devices, and back. */
+/** Turns timers, workouts and groups of them into links and files for other devices, and back. */
 @Service()
 export class Sharing {
   private readonly document = inject(DOCUMENT);
   private readonly library = inject(SoundLibrary);
-  private readonly presets = inject(TimerPresets);
+  private readonly favorites = inject(Favorites);
   private readonly workouts = inject(Workouts);
 
   /** A link that opens the item in this app. Own sounds are too large for it. */
@@ -90,8 +90,8 @@ export class Sharing {
   }
 
   /**
-   * Adds a received item to the favorites or workouts. Returns where it can be found, and whether
-   * all of its sounds could be stored.
+   * Adds a received item to the favorites or workouts; a group stays one. Returns where it can be
+   * found, and whether all of its sounds could be stored.
    */
   async add({
     item,
@@ -113,14 +113,25 @@ export class Sharing {
         // No space or damaged data: the item still works without this sound.
       }
     }
-    const added = replaceOwnSounds(item, newIds);
     const soundsSaved = newIds.size === wanted.length;
-    if (added.kind === 'timer') {
-      this.presets.addFavorite(added.name, added.settings, { description: added.description });
-      return { path: ['/'], soundsSaved };
+    const entries = entriesOf(item).map((entry) => replaceOwnSounds(entry, newIds));
+    const hasTimers = entries.some((entry) => entry.kind === 'timer');
+    const hasWorkouts = entries.some((entry) => entry.kind === 'workout');
+    const groupName = item.kind === 'group' ? item.name : undefined;
+    const timerGroup = groupName && hasTimers ? this.favorites.addGroup(groupName) : undefined;
+    const workoutGroup = groupName && hasWorkouts ? this.workouts.addGroup(groupName) : undefined;
+    let path = ['/'];
+    // New items go to the top, so the last one comes first to keep the order.
+    for (const entry of entries.reverse()) {
+      if (entry.kind === 'timer') {
+        const { name, description, settings } = entry;
+        this.favorites.create(settings, { name, description, groupId: timerGroup?.id });
+      } else {
+        const workout = copyWorkout({ ...entry.workout, groupId: workoutGroup?.id });
+        this.workouts.add(workout);
+        path = groupName ? ['/workouts'] : ['/workouts', workout.id];
+      }
     }
-    const workout = copyWorkout({ ...added.workout, id: createId() });
-    this.workouts.add(workout);
-    return { path: ['/workouts', workout.id], soundsSaved };
+    return { path, soundsSaved };
   }
 }

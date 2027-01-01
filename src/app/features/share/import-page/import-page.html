@@ -11,7 +11,19 @@
       @if (item.sounds) {
         <p class="entry-meta">{{ item.sounds }}</p>
       }
-      <app-workout-timeline [segments]="item.segments" [legend]="true" />
+      @if (item.segments.length > 0) {
+        <app-workout-timeline [segments]="item.segments" [legend]="true" />
+      }
+      @if (item.entries.length > 0) {
+        <ul class="contents">
+          @for (entry of item.entries; track $index) {
+            <li>
+              <span class="content-name">{{ entry.name }}</span>
+              <span class="entry-meta">{{ entry.summary }}</span>
+            </li>
+          }
+        </ul>
+      }
       <div class="button-row">
         <button type="button" class="button button--secondary" (click)="reset()">
           {{ t().import.other }}

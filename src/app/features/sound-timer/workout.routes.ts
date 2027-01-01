@@ -20,6 +20,12 @@ export const WORKOUT_ROUTES: Routes = [
     loadComponent: () => import('./workouts-page/workouts-page').then((m) => m.WorkoutsPage),
   },
   {
+    path: 'order',
+    title: 'order',
+    data: { kind: 'workouts' },
+    loadComponent: () => import('./order-page/order-page').then((m) => m.OrderPage),
+  },
+  {
     path: ':id',
     title: 'workout',
     canActivate: [exists],

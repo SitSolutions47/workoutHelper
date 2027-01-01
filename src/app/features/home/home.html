@@ -5,9 +5,22 @@
 </app-page-header>
 
 <main class="page">
+  <app-list-actions #actions orderLink="/timer/order" [list]="favorites" [toShared]="toShared" />
+
   @let quick = quickStart();
-  <section class="quick" aria-labelledby="quick-heading">
-    <h2 id="quick-heading" class="quick-label">{{ t().home.quickStart }}</h2>
+  <section class="quick" aria-labelledby="quick-heading" (appLongPress)="openQuickMenu()">
+    <div class="quick-header">
+      <h2 id="quick-heading" class="quick-label">{{ t().home.quickStart }}</h2>
+      <button
+        type="button"
+        class="icon-button"
+        aria-haspopup="dialog"
+        [attr.aria-label]="t().list.options(quick.name ?? quick.title)"
+        (click)="openQuickMenu()"
+      >
+        <app-icon name="more" />
+      </button>
+    </div>
     <p class="quick-title">{{ quick.name ?? quick.title }}</p>
     <p class="quick-summary" [class.quick-summary--named]="quick.name">
       {{ quick.name ? quick.summary : quick.details }}
@@ -31,41 +44,22 @@
 
   <app-install-hint />
 
-  @if (favoriteSections().length > 0) {
+  @if (hasFavorites()) {
     <section aria-labelledby="favorites-heading">
       <div class="section-header">
         <h2 id="favorites-heading" class="section-heading">{{ t().presets.favorites }}</h2>
-        <a class="text-button" routerLink="/timer/presets">{{ t().home.editFavorites }}</a>
+        <button type="button" class="text-button" (click)="actions.createGroup()">
+          <app-icon name="create-new-folder" />
+          {{ t().presets.addGroup }}
+        </button>
       </div>
-      @for (section of favoriteSections(); track section.id) {
-        <div class="group">
-          @if (section.heading) {
-            <h3 class="group-title">{{ section.heading }}</h3>
-          }
-          <ul class="list" role="list">
-            @for (item of section.favorites; track item.id) {
-              <li class="entry">
-                <button type="button" class="entry-main" (click)="open(item.settings)">
-                  <span class="entry-title">{{ item.name }}</span>
-                  @if (item.description) {
-                    <span class="entry-text">{{ item.description }}</span>
-                  }
-                  <span class="entry-meta">{{ item.summary }}</span>
-                  <app-workout-timeline [segments]="item.segments" />
-                </button>
-                <button
-                  type="button"
-                  class="entry-play"
-                  [attr.aria-label]="t().common.start(item.name)"
-                  (click)="start(item.settings, item.name)"
-                >
-                  <app-icon name="play" />
-                </button>
-              </li>
-            }
-          </ul>
-        </div>
-      }
+      <app-grouped-entries
+        [list]="favorites"
+        [actions]="actions"
+        [describe]="describeFavorite()"
+        (opened)="open($event.settings)"
+        (started)="start($event.settings, $event.name)"
+      />
     </section>
   }
 
@@ -76,13 +70,22 @@
       </div>
       <ul class="list" role="list">
         @for (item of recent(); track item.id) {
-          <li class="entry">
+          <li class="entry" (appLongPress)="openRecentMenu(item)">
             <button type="button" class="entry-main" (click)="open(item.settings)">
               <span class="entry-title">{{ item.title }}</span>
               @if (item.details) {
                 <span class="entry-meta">{{ item.details }}</span>
               }
               <app-workout-timeline [segments]="item.segments" />
+            </button>
+            <button
+              type="button"
+              class="entry-more"
+              aria-haspopup="dialog"
+              [attr.aria-label]="t().list.options(item.title)"
+              (click)="openRecentMenu(item)"
+            >
+              <app-icon name="more" />
             </button>
             <button
               type="button"

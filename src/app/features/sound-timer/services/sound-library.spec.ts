@@ -4,6 +4,7 @@ import { AudioStore } from '../../../core/storage/audio-store';
 import { DEFAULT_TIMER_SETTINGS } from '../model/timer-settings';
 import { createBreakStep } from '../model/workout';
 import { OWN_SOUND_LIMITS, SoundLibrary } from './sound-library';
+import { Favorites } from './favorites';
 import { TimerPresets } from './timer-presets';
 import { Workouts } from './workouts';
 
@@ -79,7 +80,8 @@ describe('SoundLibrary', () => {
     const sound = await library.add('Trainer', clip);
     const presets = TestBed.inject(TimerPresets);
     const workouts = TestBed.inject(Workouts);
-    presets.addFavorite('Sparring', { ...DEFAULT_TIMER_SETTINGS, soundIds: [sound.id] });
+    const favorites = TestBed.inject(Favorites);
+    favorites.create({ ...DEFAULT_TIMER_SETTINGS, soundIds: [sound.id] }, { name: 'Sparring' });
     const workout = workouts.create('Boxen');
     workouts.update(workout.id, { steps: [createBreakStep(60, sound.id)] });
 
@@ -87,7 +89,7 @@ describe('SoundLibrary', () => {
 
     expect(library.own()).toEqual([]);
     expect(store.files.size).toBe(0);
-    expect(presets.favorites()[0].settings.soundIds).toEqual([]);
+    expect(favorites.all()[0].settings.soundIds).toEqual([]);
     expect(workouts.find(workout.id)?.steps[0].announcement).toBe('none');
   });
 });

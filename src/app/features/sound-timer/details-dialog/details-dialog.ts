@@ -1,29 +1,32 @@
-import { Component, ElementRef, computed, inject, output, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, inject, input, signal, viewChild } from '@angular/core';
 import { FormField, FormRoot, form, maxLength, validate } from '@angular/forms/signals';
 import { I18n } from '../../../core/i18n/i18n';
 import { SelectField, SelectOption } from '../../../shared/select-field/select-field';
-import { FAVORITE_LIMITS, FavoriteDetails } from '../model/favorite';
-import { GroupChoice, TimerPresets } from '../services/timer-presets';
+import { FAVORITE_LIMITS } from '../model/favorite';
+import { GROUP_NAME_LIMIT } from '../model/group';
+import { GroupedList, ListItem } from '../services/grouped-list';
 
 /** Group select values that aren't group ids. */
 const NO_GROUP = '';
 const NEW_GROUP = '#new';
 
-export interface FavoriteDialogResult {
-  readonly name: string;
-  readonly description: string;
-  readonly group: GroupChoice;
+export type ItemDetails = Pick<ListItem, 'name' | 'description' | 'groupId'>;
+
+interface DetailsRequest {
+  readonly title: string;
+  readonly initial: ItemDetails;
+  readonly save: (details: ItemDetails) => void;
 }
 
-/** Modal for a favorite's name, description and group, used to save a new favorite or edit one. */
+/** Modal for the name, description and group of a favorite or workout. */
 @Component({
-  selector: 'app-favorite-dialog',
+  selector: 'app-details-dialog',
   imports: [FormField, FormRoot, SelectField],
   template: `
-    <dialog #dialog class="dialog" aria-labelledby="favorite-dialog-title">
-      <form class="dialog-body" [formRoot]="favoriteForm">
-        <h2 id="favorite-dialog-title" class="section-heading">
-          {{ mode() === 'edit' ? t().presets.editTitle : t().presets.saveTitle }}
+    <dialog #dialog class="dialog" aria-labelledby="details-dialog-title">
+      <form class="dialog-body" [formRoot]="detailsForm">
+        <h2 id="details-dialog-title" class="section-heading">
+          {{ title() }}
         </h2>
 
         <label class="field">
@@ -33,19 +36,19 @@ export interface FavoriteDialogResult {
             type="text"
             autocomplete="off"
             enterkeyhint="next"
-            [formField]="favoriteForm.name"
+            [formField]="detailsForm.name"
             [attr.aria-invalid]="showNameError()"
             [attr.aria-describedby]="
-              showNameError() ? 'favorite-name-error favorite-name-count' : 'favorite-name-count'
+              showNameError() ? 'details-name-error details-name-count' : 'details-name-count'
             "
           />
           <span class="field-meta">
-            <span id="favorite-name-error" class="error-text">
+            <span id="details-name-error" class="error-text">
               @if (showNameError()) {
                 {{ t().presets.nameRequired }}
               }
             </span>
-            <span id="favorite-name-count">{{ nameCount() }}</span>
+            <span id="details-name-count">{{ nameCount() }}</span>
           </span>
         </label>
 
@@ -54,12 +57,12 @@ export interface FavoriteDialogResult {
           <textarea
             class="text-input"
             rows="3"
-            [formField]="favoriteForm.description"
-            aria-describedby="favorite-description-count"
+            [formField]="detailsForm.description"
+            aria-describedby="details-description-count"
           ></textarea>
           <span class="field-meta">
             <span></span>
-            <span id="favorite-description-count">{{ descriptionCount() }}</span>
+            <span id="details-description-count">{{ descriptionCount() }}</span>
           </span>
         </label>
 
@@ -67,7 +70,7 @@ export interface FavoriteDialogResult {
           [stacked]="true"
           [label]="t().presets.groupLabel"
           [options]="groupOptions()"
-          [formField]="favoriteForm.groupId"
+          [formField]="detailsForm.groupId"
         />
 
         @if (isNewGroup()) {
@@ -78,12 +81,12 @@ export interface FavoriteDialogResult {
               type="text"
               autocomplete="off"
               enterkeyhint="done"
-              [formField]="favoriteForm.newGroupName"
+              [formField]="detailsForm.newGroupName"
               [attr.aria-invalid]="showGroupError()"
-              [attr.aria-describedby]="showGroupError() ? 'favorite-group-error' : null"
+              [attr.aria-describedby]="showGroupError() ? 'details-group-error' : null"
             />
             @if (showGroupError()) {
-              <span id="favorite-group-error" class="error-text">
+              <span id="details-group-error" class="error-text">
                 {{ t().presets.groupNameRequired }}
               </span>
             }
@@ -108,12 +111,13 @@ export interface FavoriteDialogResult {
     }
   `,
 })
-export class FavoriteDialog {
-  readonly saved = output<FavoriteDialogResult>();
+export class DetailsDialog {
+  /** Provides the groups to choose from, and gets the new ones. */
+  readonly list = input.required<GroupedList<ListItem>>();
 
-  private readonly presets = inject(TimerPresets);
   protected readonly t = inject(I18n).t;
-  protected readonly mode = signal<'create' | 'edit'>('create');
+  protected readonly title = signal('');
+  private save: DetailsRequest['save'] | undefined;
 
   private readonly model = signal({
     name: '',
@@ -121,7 +125,7 @@ export class FavoriteDialog {
     groupId: NO_GROUP,
     newGroupName: '',
   });
-  protected readonly favoriteForm = form(
+  protected readonly detailsForm = form(
     this.model,
     (path) => {
       maxLength(path.name, FAVORITE_LIMITS.name);
@@ -129,7 +133,7 @@ export class FavoriteDialog {
         value().trim() === '' ? { kind: 'required' } : undefined,
       );
       maxLength(path.description, FAVORITE_LIMITS.description);
-      maxLength(path.newGroupName, FAVORITE_LIMITS.groupName);
+      maxLength(path.newGroupName, GROUP_NAME_LIMIT);
       validate(path.newGroupName, ({ value, valueOf }) =>
         valueOf(path.groupId) === NEW_GROUP && value().trim() === ''
           ? { kind: 'required' }
@@ -140,15 +144,13 @@ export class FavoriteDialog {
       submission: {
         action: async (field) => {
           const { name, description, groupId, newGroupName } = field().value();
-          this.saved.emit({
+          this.save?.({
             name: name.trim(),
             description: description.trim(),
-            group:
-              groupId === NO_GROUP
-                ? { kind: 'none' }
-                : groupId === NEW_GROUP
-                  ? { kind: 'new', name: newGroupName.trim() }
-                  : { kind: 'existing', id: groupId },
+            groupId:
+              groupId === NEW_GROUP
+                ? this.list().addGroup(newGroupName.trim()).id
+                : groupId || undefined,
           });
           this.close();
         },
@@ -163,24 +165,29 @@ export class FavoriteDialog {
     this.t().common.characterCount(this.model().description.length, FAVORITE_LIMITS.description),
   );
   protected readonly showNameError = computed(
-    () => this.favoriteForm.name().touched() && this.favoriteForm.name().invalid(),
+    () => this.detailsForm.name().touched() && this.detailsForm.name().invalid(),
   );
   protected readonly isNewGroup = computed(() => this.model().groupId === NEW_GROUP);
   protected readonly showGroupError = computed(
-    () => this.favoriteForm.newGroupName().touched() && this.favoriteForm.newGroupName().invalid(),
+    () => this.detailsForm.newGroupName().touched() && this.detailsForm.newGroupName().invalid(),
   );
   protected readonly groupOptions = computed<SelectOption<string>[]>(() => [
     { value: NO_GROUP, label: this.t().presets.noGroup },
-    ...this.presets.groups().map((group) => ({ value: group.id, label: group.name })),
+    ...this.list()
+      .groups()
+      .map((group) => ({ value: group.id, label: group.name })),
     { value: NEW_GROUP, label: this.t().presets.newGroupOption },
   ]);
 
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
-  open(initial: FavoriteDetails, mode: 'create' | 'edit'): void {
-    const groupExists = this.presets.groups().some((group) => group.id === initial.groupId);
-    this.mode.set(mode);
-    this.favoriteForm().reset({
+  open({ title, initial, save }: DetailsRequest): void {
+    const groupExists = this.list()
+      .groups()
+      .some((group) => group.id === initial.groupId);
+    this.title.set(title);
+    this.save = save;
+    this.detailsForm().reset({
       name: initial.name.slice(0, FAVORITE_LIMITS.name),
       description: initial.description,
       groupId: groupExists && initial.groupId ? initial.groupId : NO_GROUP,

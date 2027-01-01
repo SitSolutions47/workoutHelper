@@ -13,6 +13,7 @@ import {
   ownSound,
   toPlayableSound,
 } from '../sounds/sound-catalog';
+import { Favorites } from './favorites';
 import { TimerPresets } from './timer-presets';
 import { Workouts } from './workouts';
 
@@ -28,6 +29,7 @@ export class SoundLibrary {
   private readonly player = inject(SoundPlayer);
   private readonly i18n = inject(I18n);
   private readonly presets = inject(TimerPresets);
+  private readonly favorites = inject(Favorites);
   private readonly workouts = inject(Workouts);
 
   private readonly _own = signal(parseList(this.storage.read(OWN_SOUNDS_KEY), parseOwnSound));
@@ -107,6 +109,7 @@ export class SoundLibrary {
   async remove(id: string): Promise<void> {
     this._own.update((sounds) => sounds.filter((sound) => sound.id !== id));
     this.presets.forgetSound(id);
+    this.favorites.forgetSound(id);
     this.workouts.forgetSound(id);
     await this.audio.delete(id).catch(() => undefined);
   }

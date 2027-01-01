@@ -22,6 +22,21 @@
   font-weight: 600;
 }
 
+.contents {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.content-name {
+  display: block;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
 .scan {
   min-height: 4.5rem;
   font-size: 1.125rem;

@@ -2,7 +2,7 @@ import { Component, ElementRef, computed, inject, output, viewChild } from '@ang
 import { I18n } from '../../../core/i18n/i18n';
 import { Favorite } from '../model/favorite';
 import { summarizeSettings } from '../model/timer-summary';
-import { TimerPresets } from '../services/timer-presets';
+import { Favorites } from '../services/favorites';
 
 /** Modal to choose one of the saved timers. */
 @Component({
@@ -38,10 +38,10 @@ import { TimerPresets } from '../services/timer-presets';
 export class FavoritePicker {
   readonly picked = output<Favorite>();
 
-  private readonly presets = inject(TimerPresets);
+  private readonly saved = inject(Favorites);
   protected readonly t = inject(I18n).t;
   protected readonly favorites = computed(() =>
-    this.presets.favorites().map((favorite) => ({
+    this.saved.all().map((favorite) => ({
       favorite,
       summary: summarizeSettings(favorite.settings, this.t()),
     })),

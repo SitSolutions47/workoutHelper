@@ -18,8 +18,7 @@ combinations, colors, signal tones — so you react instead of anticipating.
   at the end of each phase
 - Callouts are off by default; once turned on, pick any of about 200 sounds and the random gap
   between them (e.g. 5–10 s)
-- The last used timer starts with one tap; any configuration can be saved as a named favorite, and
-  favorites can be grouped
+- The last used timer starts with one tap; any configuration can be saved as a named favorite
 - The screen stays awake while a timer runs
 
 ### Workouts
@@ -27,6 +26,12 @@ combinations, colors, signal tones — so you react instead of anticipating.
 A complete training made of several timers and breaks that run one after another. Each part has a
 title, a note shown while it runs, and an announcement ("Technique", "3 minute break", an own
 sound, or the title read by the device's voice).
+
+### Menus, order and groups
+
+Holding a timer, workout, group or part of a workout opens a menu: rename, duplicate, share, delete,
+add to favorites, and so on, depending on the item. The ⋮ button and a right click open the same
+menu. Favorites and workouts can be put into groups and sorted by drag and drop, also between groups.
 
 ### Training log
 
@@ -41,7 +46,7 @@ announcement. The audio is kept in IndexedDB on the device.
 
 ### Sharing
 
-Timers and workouts go to another device as a QR code scanned in the app (works offline), as a file
+Timers, workouts and whole groups go to another device as a QR code scanned in the app (works offline), as a file
 through the system's share menu (Bluetooth, Quick Share, AirDrop …), or as a link. Files include the
 own sounds that are used; QR codes and links don't. Nothing is uploaded: the link carries the data
 in its fragment.
@@ -100,7 +105,8 @@ src/app/
     sound-timer/ timers and workouts
       model/       settings, workouts, validation, and the pure timer-plan builder
       services/    running session (clock + cues), stored timers and workouts, sound library
-      timer-*/     setup, run and presets screens
+      timer-*/     setup and run screens
+      grouped-entries/, list-actions/, order-page/  lists with groups, their menus and sorting
       workout*/, step-editor/  workout list and editor
       own-sound*/  recording and managing own sounds
       sounds/      the sound catalog

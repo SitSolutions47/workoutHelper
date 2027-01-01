@@ -2,6 +2,7 @@ import { max, maxLength, min, schema } from '@angular/forms/signals';
 import { createId } from '../../../core/id/create-id';
 import { asNumber, asRecord, asText, parseList } from '../../../core/storage/parse';
 import { NO_SOUND, isAnnouncementId } from '../sounds/sound-catalog';
+import { Groupable } from './group';
 import {
   DEFAULT_TIMER_SETTINGS,
   TimerSettings,
@@ -45,8 +46,7 @@ export interface BreakStep extends StepBase {
 export type WorkoutStep = TimerStep | BreakStep;
 
 /** A whole training: timers and breaks that run one after another. */
-export interface Workout {
-  readonly id: string;
+export interface Workout extends Groupable {
   readonly name: string;
   readonly description: string;
   readonly steps: readonly WorkoutStep[];
@@ -163,19 +163,6 @@ export function workoutWithoutSound(workout: Workout, soundId: string): Workout 
   };
 }
 
-/** Moves the step at `from` so it ends up at index `to`. */
-export function moveStep(
-  steps: readonly WorkoutStep[],
-  from: number,
-  to: number,
-): readonly WorkoutStep[] {
-  if (from === to || from < 0 || to < 0 || from >= steps.length || to >= steps.length) {
-    return steps;
-  }
-  const rest = steps.filter((_, index) => index !== from);
-  return [...rest.slice(0, to), steps[from], ...rest.slice(to)];
-}
-
 export function parseWorkout(value: unknown): Workout | undefined {
   const record = asRecord(value);
   if (!record || typeof record['id'] !== 'string' || typeof record['name'] !== 'string') {
@@ -185,6 +172,7 @@ export function parseWorkout(value: unknown): Workout | undefined {
     id: record['id'],
     name: asText(record['name'], WORKOUT_LIMITS.name),
     description: asText(record['description'], WORKOUT_LIMITS.description),
+    groupId: typeof record['groupId'] === 'string' ? record['groupId'] : undefined,
     steps: parseList(record['steps'], parseStep).slice(0, WORKOUT_LIMITS.steps),
   };
 }

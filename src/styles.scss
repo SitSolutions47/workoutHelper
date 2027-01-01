@@ -263,6 +263,7 @@ summary {
 .text-button,
 .entry-main,
 .entry-play,
+.entry-more,
 .chip {
   transition:
     transform 100ms ease,
@@ -613,6 +614,71 @@ textarea.text-input {
     width: 2rem;
     height: 2rem;
   }
+}
+
+// Opens the entry's menu; the same one opens when holding the entry.
+.entry-more {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+
+  &:focus-visible {
+    outline-offset: -3px;
+  }
+}
+
+// Holding must not select the text or open the browser's own menu.
+.long-press {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.group-header {
+  display: flex;
+  align-items: center;
+  min-height: 3rem;
+}
+
+.group-title {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: 1rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.drag-handle {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  align-self: stretch;
+  justify-content: center;
+  width: 3rem;
+  color: var(--color-text-muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+// The library moves a copy of the entry; the original marks where it would land.
+.cdk-drag-preview {
+  box-shadow: var(--shadow-raised);
+}
+
+.cdk-drag-placeholder {
+  opacity: 0.35;
+}
+
+.cdk-drag-animating,
+.cdk-drop-list-dragging .cdk-drag:not(.cdk-drag-placeholder) {
+  transition: transform 180ms ease-out;
 }
 
 // Collapsible settings card: shows its current values while closed.

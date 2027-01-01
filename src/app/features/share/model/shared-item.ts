@@ -1,5 +1,6 @@
 import { asNumber, asRecord, asText, parseList } from '../../../core/storage/parse';
 import { FAVORITE_LIMITS } from '../../sound-timer/model/favorite';
+import { GROUP_NAME_LIMIT } from '../../sound-timer/model/group';
 import {
   DEFAULT_SIGNALS,
   DEFAULT_TIMER_SETTINGS,
@@ -15,8 +16,8 @@ import {
 } from '../../sound-timer/model/workout';
 import { NO_SOUND, isOwnSoundId } from '../../sound-timer/sounds/sound-catalog';
 
-/** Something the user can send to another device. */
-export type SharedItem =
+/** A single timer or workout. */
+export type SharedEntry =
   | {
       readonly kind: 'timer';
       readonly name: string;
@@ -24,6 +25,16 @@ export type SharedItem =
       readonly settings: TimerSettings;
     }
   | { readonly kind: 'workout'; readonly workout: Workout };
+
+/** Everything in one of the user's groups, in order. */
+export interface SharedGroup {
+  readonly kind: 'group';
+  readonly name: string;
+  readonly entries: readonly SharedEntry[];
+}
+
+/** Something the user can send to another device. */
+export type SharedItem = SharedEntry | SharedGroup;
 
 /** An own sound that travels with the item that uses it. */
 export interface SharedSound {
@@ -40,39 +51,59 @@ export interface SharedPackage {
 }
 
 /** Raised when a change makes older apps misread what newer ones send. */
-const FORMAT_VERSION = 1;
+const FORMAT_VERSION = 2;
+/** Groups came later. Everything else can still be read by older apps. */
+const VERSION_BEFORE_GROUPS = 1;
+const MAX_GROUP_ENTRIES = 200;
 const APP_MARKER = 'workout-helper';
 
 export type UnpackResult = SharedPackage | 'invalid' | 'newer';
 
 export function itemName(item: SharedItem): string {
-  return item.kind === 'timer' ? item.name : item.workout.name;
+  return item.kind === 'workout' ? item.workout.name : item.name;
 }
 
 /** Ids of the own sounds an item uses. */
 export function ownSoundIds(item: SharedItem): string[] {
-  const ids = item.kind === 'timer' ? usedSoundIds(item.settings) : workoutSoundIds(item.workout);
+  const ids = entriesOf(item).flatMap((entry) =>
+    entry.kind === 'timer' ? usedSoundIds(entry.settings) : workoutSoundIds(entry.workout),
+  );
   return [...new Set(ids)].filter(isOwnSoundId);
+}
+
+/** The timers and workouts in an item: the ones of a group, or just itself. */
+export function entriesOf(item: SharedItem): readonly SharedEntry[] {
+  return item.kind === 'group' ? item.entries : [item];
 }
 
 /** Plain data for a package. Default values are left out, which keeps QR codes small. */
 export function pack({ item, sounds }: SharedPackage): unknown {
   return {
     app: APP_MARKER,
-    v: FORMAT_VERSION,
-    ...(item.kind === 'timer'
-      ? {
-          timer: { n: item.name, d: item.description || undefined, s: packSettings(item.settings) },
-        }
-      : {
-          workout: {
-            n: item.workout.name,
-            d: item.workout.description || undefined,
-            p: item.workout.steps.map(packStep),
-          },
-        }),
+    v: item.kind === 'group' ? FORMAT_VERSION : VERSION_BEFORE_GROUPS,
+    ...(item.kind === 'group'
+      ? { group: { n: item.name, e: item.entries.map(packEntry) } }
+      : packEntry(item)),
     ...(sounds.length > 0 ? { sounds } : {}),
   };
+}
+
+function packEntry(entry: SharedEntry) {
+  return entry.kind === 'timer'
+    ? {
+        timer: {
+          n: entry.name,
+          d: entry.description || undefined,
+          s: packSettings(entry.settings),
+        },
+      }
+    : {
+        workout: {
+          n: entry.workout.name,
+          d: entry.workout.description || undefined,
+          p: entry.workout.steps.map(packStep),
+        },
+      };
 }
 
 /** Reads what {@link pack} wrote. The data comes from outside, so everything is validated. */
@@ -84,15 +115,15 @@ export function unpack(value: unknown): UnpackResult {
   if (typeof record['v'] !== 'number' || record['v'] > FORMAT_VERSION) {
     return 'newer';
   }
-  const item = unpackTimer(record['timer']) ?? unpackWorkout(record['workout']);
+  const item = unpackGroup(record['group']) ?? unpackEntry(record);
   return item ? { item, sounds: parseList(record['sounds'], parseSharedSound) } : 'invalid';
 }
 
 /** The item with own sounds replaced by the ids they got on this device; missing ones go silent. */
 export function replaceOwnSounds(
-  item: SharedItem,
+  item: SharedEntry,
   newIds: ReadonlyMap<string, string>,
-): SharedItem {
+): SharedEntry {
   const replace = (id: string) => (isOwnSoundId(id) ? (newIds.get(id) ?? NO_SOUND) : id);
   const inSettings = (settings: TimerSettings): TimerSettings => ({
     ...settings,
@@ -152,7 +183,20 @@ function packStep(step: WorkoutStep) {
   };
 }
 
-function unpackTimer(value: unknown): SharedItem | undefined {
+function unpackGroup(value: unknown): SharedGroup | undefined {
+  const record = asRecord(value);
+  const entries = parseList(record?.['e'], unpackEntry).slice(0, MAX_GROUP_ENTRIES);
+  return record && entries.length > 0
+    ? { kind: 'group', name: asText(record['n'], GROUP_NAME_LIMIT), entries }
+    : undefined;
+}
+
+function unpackEntry(value: unknown): SharedEntry | undefined {
+  const record = asRecord(value);
+  return record && (unpackTimer(record['timer']) ?? unpackWorkout(record['workout']));
+}
+
+function unpackTimer(value: unknown): SharedEntry | undefined {
   const record = asRecord(value);
   const settings = unpackSettings(record?.['s']);
   return record && settings
@@ -165,7 +209,7 @@ function unpackTimer(value: unknown): SharedItem | undefined {
     : undefined;
 }
 
-function unpackWorkout(value: unknown): SharedItem | undefined {
+function unpackWorkout(value: unknown): SharedEntry | undefined {
   const record = asRecord(value);
   const workout =
     record &&

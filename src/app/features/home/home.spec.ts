@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { DEFAULT_TIMER_SETTINGS, TimerSettings } from '../sound-timer/model/timer-settings';
 import { SessionProgram } from '../sound-timer/model/session-program';
+import { Favorites } from '../sound-timer/services/favorites';
 import { TimerPresets } from '../sound-timer/services/timer-presets';
 import { TimerSession } from '../sound-timer/services/timer-session';
 import { Home } from './home';
@@ -18,6 +19,7 @@ function titles(element: HTMLElement): string[] {
 
 describe('Home', () => {
   let presets: TimerPresets;
+  let favorites: Favorites;
 
   const startSession = vi.fn<(program: SessionProgram) => Promise<void>>();
 
@@ -35,6 +37,7 @@ describe('Home', () => {
       ],
     });
     presets = TestBed.inject(TimerPresets);
+    favorites = TestBed.inject(Favorites);
   });
 
   it('offers the default timer while nothing is saved', async () => {
@@ -48,7 +51,7 @@ describe('Home', () => {
   it('lists favorites and recently used timers', async () => {
     presets.recordUsage(settings(5));
     presets.recordUsage(settings(7));
-    presets.addFavorite('Sparring', settings(12));
+    favorites.create(settings(12), { name: 'Sparring' });
     const fixture = TestBed.createComponent(Home);
     await fixture.whenStable();
 
@@ -58,9 +61,10 @@ describe('Home', () => {
   });
 
   it('shows favorites under their group, ungrouped ones last', async () => {
-    const group = presets.addGroup('Boxen');
-    presets.addFavorite('Technik', settings(4));
-    presets.addFavorite('Sparring', settings(12), {
+    const group = favorites.addGroup('Boxen');
+    favorites.create(settings(4), { name: 'Technik' });
+    favorites.create(settings(12), {
+      name: 'Sparring',
       description: 'Harte Runden',
       groupId: group.id,
     });
@@ -79,7 +83,7 @@ describe('Home', () => {
   it('leaves out recently used timers that are already a favorite', async () => {
     presets.recordUsage(settings(12));
     presets.recordUsage(settings(7));
-    presets.addFavorite('Sparring', settings(12));
+    favorites.create(settings(12), { name: 'Sparring' });
     const fixture = TestBed.createComponent(Home);
     await fixture.whenStable();
 
@@ -87,7 +91,7 @@ describe('Home', () => {
   });
 
   it('loads a timer into the draft before opening its settings', async () => {
-    presets.addFavorite('Sparring', settings(12));
+    favorites.create(settings(12), { name: 'Sparring' });
     const fixture = TestBed.createComponent(Home);
     await fixture.whenStable();
 
@@ -99,7 +103,7 @@ describe('Home', () => {
   });
 
   it('starts a favorite with one tap', async () => {
-    presets.addFavorite('Sparring', settings(12));
+    favorites.create(settings(12), { name: 'Sparring' });
     const fixture = TestBed.createComponent(Home);
     await fixture.whenStable();
 

@@ -2,9 +2,6 @@
   <button type="button" class="icon-button" [attr.aria-label]="t().common.share" (click)="share()">
     <app-icon name="share" />
   </button>
-  <a class="icon-button" routerLink="/timer/presets" [attr.aria-label]="t().timer.presetsLink">
-    <app-icon name="history" />
-  </a>
 </app-page-header>
 
 <main class="page">
@@ -37,5 +34,5 @@
   </div>
 </main>
 
-<app-favorite-dialog (saved)="saveFavorite($event)" />
+<app-details-dialog [list]="favorites" />
 <app-share-dialog />

@@ -21,9 +21,20 @@
       {{ t().workouts.partsHeading }}
     </h2>
     @if (steps().length > 0) {
-      <ol class="list" role="list">
+      <ol
+        class="list"
+        role="list"
+        cdkDropList
+        cdkDropListLockAxis="y"
+        (cdkDropListDropped)="drop($event)"
+      >
         @for (item of steps(); track item.step.id) {
-          <li class="entry step" [class.step--break]="item.step.kind === 'break'">
+          <li
+            class="entry step"
+            cdkDrag
+            [class.step--break]="item.step.kind === 'break'"
+            (appLongPress)="openMenu(item.step, item.title)"
+          >
             <a class="entry-main" [routerLink]="['/workouts', id(), 'steps', item.step.id]">
               <span class="entry-title">{{ item.title }}</span>
               <span class="entry-meta">{{ item.summary }}</span>
@@ -34,28 +45,20 @@
                 <app-workout-timeline [segments]="item.segments" />
               }
             </a>
-            <div class="move">
-              <button
-                type="button"
-                class="icon-button"
-                [attr.data-step]="item.step.id"
-                [attr.aria-label]="t().workouts.moveUp(item.title)"
-                [disabled]="$first"
-                (click)="move(item.step, item.title, -1)"
-              >
-                <app-icon name="arrow-up" />
-              </button>
-              <button
-                type="button"
-                class="icon-button"
-                [attr.data-step]="item.step.id"
-                [attr.aria-label]="t().workouts.moveDown(item.title)"
-                [disabled]="$last"
-                (click)="move(item.step, item.title, 1)"
-              >
-                <app-icon name="arrow-down" />
-              </button>
-            </div>
+            <button
+              type="button"
+              class="entry-more"
+              aria-haspopup="dialog"
+              [attr.data-step]="item.step.id"
+              [attr.aria-label]="t().list.options(item.title)"
+              (click)="openMenu(item.step, item.title)"
+            >
+              <app-icon name="more" />
+            </button>
+            @if (steps().length > 1) {
+              <!-- For pointers only: the menu also moves parts. -->
+              <span class="drag-handle" cdkDragHandle><app-icon name="drag-handle" /></span>
+            }
           </li>
         }
       </ol>
@@ -137,3 +140,5 @@
 
 <app-favorite-picker #favoritePicker (picked)="addFavorite($event)" />
 <app-share-dialog />
+<app-options-menu />
+<app-details-dialog [list]="favorites" />

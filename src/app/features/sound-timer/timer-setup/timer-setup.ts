@@ -1,15 +1,15 @@
 import { Component, computed, inject, viewChild } from '@angular/core';
 import { form } from '@angular/forms/signals';
-import { RouterLink } from '@angular/router';
 import { formatClock } from '../../../core/format/format-clock';
 import { I18n } from '../../../core/i18n/i18n';
 import { Toaster } from '../../../core/toast/toaster';
 import { Icon } from '../../../shared/icon/icon';
 import { PageHeader } from '../../../shared/page-header/page-header';
 import { ShareDialog } from '../../share/share-dialog/share-dialog';
-import { FavoriteDialog, FavoriteDialogResult } from '../favorite-dialog/favorite-dialog';
+import { DetailsDialog } from '../details-dialog/details-dialog';
 import { timerSettingsSchema, workoutDuration } from '../model/timer-settings';
 import { settingsTitle, summarizeSettings } from '../model/timer-summary';
+import { Favorites } from '../services/favorites';
 import { TimerPresets } from '../services/timer-presets';
 import { TimerStarter } from '../services/timer-starter';
 import { TimerForm } from '../timer-form/timer-form';
@@ -19,12 +19,13 @@ import { WorkoutTimeline } from '../workout-timeline/workout-timeline';
 /** Sets up a single timer and starts it. Changes are kept as a draft. */
 @Component({
   selector: 'app-timer-setup',
-  imports: [RouterLink, Icon, PageHeader, TimerForm, WorkoutTimeline, FavoriteDialog, ShareDialog],
+  imports: [Icon, PageHeader, TimerForm, WorkoutTimeline, DetailsDialog, ShareDialog],
   templateUrl: './timer-setup.html',
   styleUrl: './timer-setup.scss',
 })
 export class TimerSetup {
   private readonly presets = inject(TimerPresets);
+  protected readonly favorites = inject(Favorites);
   private readonly starter = inject(TimerStarter);
   private readonly toaster = inject(Toaster);
 
@@ -37,7 +38,7 @@ export class TimerSetup {
     this.t().timer.timeline(summarizeSettings(this.draft(), this.t()), this.totalDuration()),
   );
 
-  private readonly favoriteDialog = viewChild.required(FavoriteDialog);
+  private readonly detailsDialog = viewChild.required(DetailsDialog);
   private readonly shareDialog = viewChild.required(ShareDialog);
 
   protected start(): void {
@@ -53,17 +54,13 @@ export class TimerSetup {
   }
 
   protected openSaveDialog(): void {
-    this.favoriteDialog().open(
-      { name: settingsTitle(this.draft(), this.t()), description: '' },
-      'create',
-    );
-  }
-
-  protected saveFavorite(result: FavoriteDialogResult): void {
-    this.presets.addFavorite(result.name, this.draft(), {
-      description: result.description,
-      groupId: this.presets.resolveGroup(result.group),
+    this.detailsDialog().open({
+      title: this.t().presets.saveTitle,
+      initial: { name: settingsTitle(this.draft(), this.t()), description: '' },
+      save: (details) => {
+        this.favorites.create(this.draft(), details);
+        this.toaster.show({ message: this.t().timer.favoriteSaved(details.name) });
+      },
     });
-    this.toaster.show({ message: this.t().timer.favoriteSaved(result.name) });
   }
 }
