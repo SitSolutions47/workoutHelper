@@ -32,7 +32,7 @@
     @if (roundMarks().length > 1) {
       <div class="rounds" aria-hidden="true">
         @for (mark of roundMarks(); track $index) {
-          <span class="round round--{{ mark }}"></span>
+          <span class="round round--{{ mark.state }}" [style.flex-grow]="mark.seconds"></span>
         }
       </div>
     }

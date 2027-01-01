@@ -9,6 +9,7 @@ import { LocalStorage } from '../../../core/storage/local-storage';
 import { StorageProtection } from '../../../core/storage/storage-protection';
 import { asNumber, asRecord, asText, parseList } from '../../../core/storage/parse';
 import {
+  ANNOUNCEMENT_SOUND_GROUPS,
   OwnSound,
   SOUNDS_BY_ID,
   SoundDefinition,
@@ -42,6 +43,17 @@ export class SoundLibrary {
 
   private readonly ownById = computed(() => new Map(this._own().map((sound) => [sound.id, sound])));
 
+  /** By name. Exercises come first, as they are what people mostly look for. */
+  private readonly recordedNames = computed(
+    () =>
+      new Map(
+        ['exercises', 'sections']
+          .flatMap((name) => ANNOUNCEMENT_SOUND_GROUPS.filter(({ category }) => category === name))
+          .flatMap((group) => group.sounds)
+          .map((sound) => [this.label(sound).toLowerCase(), sound]),
+      ),
+  );
+
   constructor() {
     effect(() =>
       this.storage.write(
@@ -57,6 +69,16 @@ export class SoundLibrary {
 
   label(sound: SoundDefinition): string {
     return sound.label[this.i18n.language()];
+  }
+
+  /** What can be said about exercises without the device's voice, in the current language. */
+  exerciseNames(): string[] {
+    return [...this.recordedNames().values()].map((sound) => this.label(sound));
+  }
+
+  /** The recording of an exercise or part of a training with this name, if there is one. */
+  findRecording(name: string): SoundDefinition | undefined {
+    return this.recordedNames().get(name.trim().toLowerCase());
   }
 
   /** What the player needs to play this sound in the current language. */

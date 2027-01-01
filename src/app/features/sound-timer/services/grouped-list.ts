@@ -98,6 +98,15 @@ export abstract class GroupedList<Item extends ListItem> {
     return group;
   }
 
+  /**
+   * Adds a group of items that come with the app, at the end. Unlike for the user's own ones, this
+   * doesn't ask the browser to protect the data, as some browsers show a question then.
+   */
+  addProvided(groupName: string, items: readonly Item[]): void {
+    const { id: groupId } = this.addGroup(groupName);
+    this._all.update((all) => [...all, ...items.map((item) => ({ ...item, groupId }))]);
+  }
+
   renameGroup(id: string, name: string): void {
     this._groups.update((groups) =>
       groups.map((group) => (group.id === id ? { ...group, name } : group)),

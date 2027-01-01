@@ -5,6 +5,7 @@ import { I18n } from '../../../core/i18n/i18n';
 import { ScreenWakeLock } from '../../../core/wake-lock/screen-wake-lock';
 import { LogEntry } from '../../training-log/model/log-entry';
 import { TrainingLog } from '../../training-log/services/training-log';
+import { StationPosition } from '../model/round-layout';
 import { SessionPart, SessionProgram, buildSessionParts } from '../model/session-program';
 import {
   CueKind,
@@ -13,6 +14,7 @@ import {
   intervalAt,
   lengthenPhase,
   phaseAt,
+  turnAt,
 } from '../model/timer-plan';
 import { settingsTitle } from '../model/timer-summary';
 import { SPOKEN_TITLE } from '../sounds/sound-catalog';
@@ -91,6 +93,11 @@ export class TimerSession {
     const plan = this.plan();
     const phase = this.phase();
     return plan && phase ? intervalAt(plan, phase, this._elapsed()) : undefined;
+  });
+  /** Whose turn it is in a round of two partners. */
+  readonly turn = computed(() => {
+    const plan = this.plan();
+    return plan && turnAt(plan, this._elapsed());
   });
   /** Whole seconds left while the end of the current phase is being counted down. */
   readonly countdown = computed(() => {
@@ -330,7 +337,9 @@ export class TimerSession {
         continue;
       }
       const sounds = this.playables(cue);
-      if (sounds.length > 0) {
+      if (cue.station && !this.library.findRecording(cue.station.name)) {
+        this.player.speak(this.stationText(cue, cue.station), this.i18n.locale());
+      } else if (sounds.length > 0) {
         this.player.playSequence(sounds, channelOf(cue));
         this._lastCallout.set(cue.kind === 'callout' ? cue : undefined);
       }
@@ -390,8 +399,16 @@ export class TimerSession {
     return [...new Map(sounds.map((sound) => [sound.url, sound])).values()];
   }
 
-  private playables({ soundId, nextSoundId }: TimerCue): PlayableSound[] {
-    return [soundId, nextSoundId]
+  /** E.g. "Als Nächstes: Medizinball", for the device's voice. */
+  private stationText({ soundId }: TimerCue, { name, station }: StationPosition): string {
+    const intro = this.library.find(soundId);
+    return [intro && this.library.label(intro), name.trim() || this.i18n.t().run.station(station)]
+      .filter(Boolean)
+      .join(': ');
+  }
+
+  private playables({ soundId, nextSoundId, station }: TimerCue): PlayableSound[] {
+    return [soundId, nextSoundId, station && this.library.findRecording(station.name)?.id]
       .map((id) => id && this.library.playable(id))
       .filter((sound) => typeof sound === 'object');
   }

@@ -46,8 +46,10 @@
     font-weight: 650;
   }
 
-  // "Round" alone says nothing beside "Round 3 of 12", but screen readers need the heading.
-  &.phase-work .phase-title:has(+ .phase-detail:not(:empty)) {
+  // "Round" alone says nothing beside "Round 3 of 12", while the name of a station or whose turn it
+  // is matters more than the number. Screen readers get both.
+  &.phase-work:not(.titled) .phase-title:has(+ .phase-detail:not(:empty)),
+  &.titled .phase-detail {
     position: absolute;
     overflow: hidden;
     width: 1px;

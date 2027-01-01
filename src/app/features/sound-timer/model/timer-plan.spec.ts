@@ -12,6 +12,7 @@ import {
   lengthenPhase,
   intervalAt,
   phaseAt,
+  turnAt,
 } from './timer-plan';
 import { DEFAULT_SIGNALS, DEFAULT_TIMER_SETTINGS, TimerSettings } from './timer-settings';
 
@@ -424,5 +425,107 @@ describe('lengthenPhase', () => {
     expect(longer.cues).toEqual(
       plan.cues.map((cue) => ({ ...cue, at: inFirstRound(cue.at) ? cue.at : cue.at + 30 })),
     );
+  });
+});
+
+describe('a circuit', () => {
+  const CIRCUIT: TimerSettings = {
+    ...BASE,
+    calloutsEnabled: false,
+    pattern: 'circuit',
+    stations: ['Squats', 'Plank'],
+    laps: 2,
+    workSeconds: 40,
+    breakSeconds: 20,
+    lapBreakSeconds: 90,
+  };
+  const named = (settings: TimerSettings) =>
+    buildTimerPlan(settings)
+      .cues.filter((cue) => cue.kind === 'station')
+      .map((cue) => [cue.station?.name, cue.soundId]);
+
+  it('names the next station in every break', () => {
+    expect(named(CIRCUIT)).toEqual([
+      ['Squats', 'stations.first'],
+      ['Plank', 'stations.next'],
+      ['Squats', 'stations.next'],
+      ['Plank', 'stations.next'],
+    ]);
+  });
+
+  it('names a station when it begins if there is no time before', () => {
+    const plan = buildTimerPlan({ ...CIRCUIT, prepSeconds: 0, breakSeconds: 0 });
+    const stations = plan.cues.filter((cue) => cue.kind === 'station');
+    const starts = plan.phases.filter((phase) => phase.kind === 'work').map(({ start }) => start);
+
+    // Only the lap break is long enough to say it beforehand.
+    expect(stations.map((cue) => cue.soundId)).toEqual([
+      NO_SOUND,
+      NO_SOUND,
+      'stations.next',
+      NO_SOUND,
+    ]);
+    expect(stations[0].at).toBeGreaterThan(starts[0]);
+    expect(stations[2].at).toBeLessThan(starts[2]);
+  });
+
+  it('does not count down while the station is named', () => {
+    const plan = buildTimerPlan({ ...CIRCUIT, breakSeconds: 5, countdownSeconds: 5 });
+    const rest = plan.phases[2];
+    const station = plan.cues.find((cue) => cue.kind === 'station' && cue.at > rest.start)!;
+    const ticks = times(plan.cues, 'countdown').filter((at) => at >= rest.start && at < rest.end);
+    expect(ticks.every((at) => at >= station.at + 3)).toBe(true);
+  });
+
+  it('is not announced as rounds', () => {
+    const plan = buildTimerPlan({ ...CIRCUIT, announceRounds: true });
+    expect(times(plan.cues, 'round-info')).toEqual([]);
+  });
+});
+
+describe('two partners', () => {
+  const PARTNERS: TimerSettings = { ...BASE, calloutsEnabled: false, partnerMode: 'round' };
+
+  it('take turns with every round', () => {
+    const plan = buildTimerPlan(PARTNERS);
+    expect(plan.turns.map((turn) => turn.side)).toEqual(['a', 'b', 'a']);
+    expect(plan.cues.filter((cue) => cue.kind === 'turn').map((cue) => cue.soundId)).toEqual([
+      'partner.a-attack',
+      'partner.b-attack',
+      'partner.a-attack',
+    ]);
+    expect(turnAt(plan, plan.phases[1].start)?.side).toBe('a');
+    expect(turnAt(plan, plan.phases[2].start)).toBeUndefined();
+  });
+
+  it('take turns within a round', () => {
+    const plan = buildTimerPlan({ ...PARTNERS, partnerMode: 'interval', intervalSeconds: 60 });
+    const first = plan.turns.slice(0, 3);
+    expect(first.map(({ side, end, start }) => [side, end - start])).toEqual([
+      ['a', 60],
+      ['b', 60],
+      ['a', 60],
+    ]);
+    // Goes on alternating, so nobody always begins.
+    expect(plan.turns[3].side).toBe('b');
+  });
+
+  it('can have their own callouts', () => {
+    const plan = buildTimerPlan({
+      ...BASE,
+      partnerMode: 'round',
+      soundIds: ['punches.jab', 'punches.cross'],
+      partnerSoundIds: ['defense.slip', 'defense.roll'],
+    });
+    for (const cue of plan.cues.filter((cue) => cue.kind === 'callout')) {
+      expect(cue.soundId).toMatch(turnAt(plan, cue.at)?.side === 'b' ? /^defense/ : /^punches/);
+    }
+  });
+
+  it('are told whose turn it is after the round was announced', () => {
+    const plan = buildTimerPlan({ ...PARTNERS, announceRounds: true });
+    const [info] = times(plan.cues, 'round-info');
+    const [turn] = times(plan.cues, 'turn');
+    expect(turn).toBeGreaterThanOrEqual(info + 3);
   });
 });

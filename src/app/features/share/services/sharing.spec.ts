@@ -178,6 +178,24 @@ describe('Sharing', () => {
     expect(pack({ item: group, sounds: [] })).toMatchObject({ v: 2 });
   });
 
+  it('keeps pyramids, circuits and partner settings, unreadable for versions without them', () => {
+    const circuit: TimerSettings = {
+      ...settings,
+      pattern: 'circuit',
+      intervalSeconds: 0,
+      stations: ['Squats', ''],
+      laps: 2,
+      partnerMode: 'round',
+      partnerRole: 'pads',
+      partnerSoundIds: ['defense.slip'],
+    };
+    const packed = pack({ item: { ...timer, settings: circuit }, sounds: [] });
+
+    expect(packed).toMatchObject({ v: 3 });
+    const { item } = packageOf(unpack(JSON.parse(JSON.stringify(packed))));
+    expect(item).toMatchObject({ kind: 'timer', settings: circuit });
+  });
+
   it('refuses anything that is not a shared timer or workout', async () => {
     const sharing = switchDevice();
 

@@ -55,10 +55,13 @@ function withAnnouncement(plan: TimerPlan, soundId: string, at: number): TimerPl
     return plan;
   }
   const announcement: TimerCue = { kind: 'announcement', at, soundId };
-  // Nothing else is said meanwhile: the title matters more than a callout or "Round 1".
-  const cues = plan.cues.filter(
-    ({ kind, at: cueAt }) =>
-      (kind !== 'callout' && kind !== 'round-info') || cueAt >= at + ANNOUNCEMENT_SECONDS,
-  );
+  const end = at + ANNOUNCEMENT_SECONDS;
+  // Nothing else is said meanwhile: the title matters more than a callout or "Round 1". But who
+  // begins, and with what, has to be said, so that waits.
+  const cues = plan.cues
+    .filter(({ kind, at: cueAt }) => (kind !== 'callout' && kind !== 'round-info') || cueAt >= end)
+    .map((cue) =>
+      cue.kind === 'station' || cue.kind === 'turn' ? { ...cue, at: Math.max(cue.at, end) } : cue,
+    );
   return { ...plan, cues: [...cues, announcement].sort((a, b) => a.at - b.at) };
 }

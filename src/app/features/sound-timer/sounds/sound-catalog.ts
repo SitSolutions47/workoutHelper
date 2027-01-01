@@ -1,6 +1,7 @@
 import { PlayableSound } from '../../../core/audio/sound-player';
 import { ToneName } from '../../../core/audio/tone-synth';
 import { LOCALES, Language } from '../../../core/i18n/language';
+import type { PartnerRole } from '../model/timer-settings';
 import SPOKEN_WORDS from './spoken-words.json';
 
 export type CalloutCategory =
@@ -24,7 +25,7 @@ export type SoundCategory = CalloutCategory | AnnouncementCategory;
 interface SoundBase {
   /** `<category>.<name>`, stored in saved settings, so don't rename existing ids. */
   readonly id: string;
-  readonly category: SoundCategory | 'bells' | 'rounds';
+  readonly category: SoundCategory | 'bells' | 'rounds' | 'partner' | 'stations';
   readonly name: string;
   readonly label: Readonly<Record<Language, string>>;
   /** CSS color shown next to color callouts. */
@@ -60,7 +61,7 @@ export interface SoundGroup<Sound extends SoundDefinition = SoundDefinition> {
 }
 
 function spoken(
-  category: SoundCategory | 'rounds',
+  category: SoundCategory | 'rounds' | 'partner' | 'stations',
   name: string,
   de: string,
   en: string,
@@ -219,6 +220,20 @@ export function roundSoundIds(round: number, total: number): readonly string[] {
     : [`rounds.round-${round}`, `rounds.of-${total}`];
 }
 
+/** Said before the name of a station, e.g. "Als Nächstes" and "Kniebeugen". */
+const STATION_SOUNDS = spokenWords('stations');
+
+export function stationSoundId(which: 'first' | 'next'): string {
+  return `stations.${which}`;
+}
+
+/** Say whose turn it is, e.g. "Partner A, Angriff!". */
+const PARTNER_SOUNDS = spokenWords('partner');
+
+export function turnSoundId(role: PartnerRole, side: 'a' | 'b'): string {
+  return `partner.${side}-${role}`;
+}
+
 export const HALFWAY_SOUND_ID = 'commands.halfway';
 
 const SIGNAL_IDS = groupIds(SIGNAL_SOUND_GROUPS);
@@ -238,6 +253,8 @@ export const SOUNDS_BY_ID: ReadonlyMap<string, BuiltInSound> = new Map(
     ROUND_START_SOUND,
     ROUND_END_SOUND,
     ...ROUND_SOUNDS,
+    ...STATION_SOUNDS,
+    ...PARTNER_SOUNDS,
   ].map((sound) => [sound.id, sound]),
 );
 

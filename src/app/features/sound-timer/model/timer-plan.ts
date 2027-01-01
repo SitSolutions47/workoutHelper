@@ -3,8 +3,17 @@ import {
   NO_SOUND,
   countdownSoundId,
   roundSoundIds,
+  stationSoundId,
+  turnSoundId,
 } from '../sounds/sound-catalog';
-import { DEFAULT_SIGNALS, TimerSettings, focusedSounds, playsCallouts } from './timer-settings';
+import { StationPosition, roundLayouts } from './round-layout';
+import {
+  DEFAULT_SIGNALS,
+  PartnerRole,
+  TimerSettings,
+  focusedSounds,
+  playsCallouts,
+} from './timer-settings';
 
 export type PhaseKind = 'prep' | 'work' | 'rest';
 
@@ -15,12 +24,25 @@ export interface TimerPhase {
   /** Seconds from workout start. */
   readonly start: number;
   readonly end: number;
+  /** In a circuit: the station of this round, or the one that comes after this phase. */
+  readonly station?: StationPosition;
+}
+
+export type PartnerSide = 'a' | 'b';
+
+/** A stretch of a round in which the same partner works. */
+export interface PartnerTurn {
+  readonly side: PartnerSide;
+  readonly start: number;
+  readonly end: number;
 }
 
 export type CueKind =
   | 'announcement'
   | 'round-start'
   | 'round-info'
+  | 'station'
+  | 'turn'
   | 'interval'
   | 'countdown'
   | 'callout'
@@ -34,11 +56,16 @@ export interface TimerCue {
   readonly soundId: string;
   /** Plays right after the first sound, when both together make a sentence. */
   readonly nextSoundId?: string;
+  /** The station whose name is said after the sound. */
+  readonly station?: StationPosition;
 }
 
 export interface TimerPlan {
   readonly rounds: number;
   readonly duration: number;
+  /** What the partners do in {@link turns}, if there are two. */
+  readonly partnerRole?: PartnerRole;
+  readonly turns: readonly PartnerTurn[];
   /** Length of the parts every round is split into; 0 when rounds aren't split. */
   readonly intervalSeconds: number;
   /** How many final seconds of each phase are counted down; 0 when off. */
@@ -66,6 +93,10 @@ export const AFTER_BELL_SECONDS = 1.6;
 export const ANNOUNCEMENT_SECONDS = 3;
 /** And this long before, so they have ended by then. */
 const BEFORE_ANNOUNCEMENT_SECONDS = 2;
+/** A signal between two turns is shorter than a bell. */
+const AFTER_SIGNAL_SECONDS = 1;
+/** Shorter breaks end before the next station is named; it's named when it begins then. */
+const MIN_STATION_BREAK_SECONDS = 4;
 /** In shorter rounds, there's no time to announce the middle. */
 const MIN_HALFWAY_ROUND_SECONDS = 20;
 
@@ -94,7 +125,9 @@ export function buildTimerPlan(
 ): TimerPlan {
   const phases: TimerPhase[] = [];
   const cues: TimerCue[] = [];
+  const turns: PartnerTurn[] = [];
   const { signals } = settings;
+  const layouts = roundLayouts(settings);
   let time = 0;
   let previousCalloutId: string | undefined;
   const focused = focusedSounds(settings);
@@ -105,25 +138,59 @@ export function buildTimerPlan(
     }
   };
 
-  /** Counts down the last seconds of a phase, leaving out ticks that fall on an interval switch. */
-  const countdown = (phase: TimerPhase, switches: readonly number[] = []) => {
+  /**
+   * Counts down the last seconds of a phase, leaving out ticks that fall on an interval switch or
+   * that nobody would understand because something is said before `from`.
+   */
+  const countdown = (phase: TimerPhase, switches: readonly number[] = [], from = phase.start) => {
     for (let secondsLeft = settings.countdownSeconds; secondsLeft >= 1; secondsLeft--) {
       const at = phase.end - secondsLeft;
-      if (at > phase.start && !switches.includes(at)) {
+      if (at > phase.start && at >= from && !switches.includes(at)) {
         cue('countdown', at, countdownSoundId(signals.countdown, secondsLeft));
       }
     }
   };
 
+  /** Names the station that comes after a break, as early as it can be understood. */
+  const nextStation = (phase: TimerPhase, delay: number): number | undefined => {
+    if (!phase.station || phase.end - phase.start < MIN_STATION_BREAK_SECONDS) {
+      return undefined;
+    }
+    const at = phase.start + delay;
+    cues.push({
+      kind: 'station',
+      at,
+      soundId: stationSoundId(phase.kind === 'prep' ? 'first' : 'next'),
+      station: phase.station,
+    });
+    return at + ANNOUNCEMENT_SECONDS;
+  };
+
+  let isStationNamed = false;
   if (settings.prepSeconds > 0) {
-    const prep: TimerPhase = { kind: 'prep', round: 1, start: 0, end: settings.prepSeconds };
+    const prep: TimerPhase = {
+      kind: 'prep',
+      round: 1,
+      start: 0,
+      end: settings.prepSeconds,
+      ...(layouts[0].station && { station: layouts[0].station }),
+    };
     phases.push(prep);
-    countdown(prep);
+    const namedUntil = nextStation(prep, 0);
+    isStationNamed = namedUntil !== undefined;
+    countdown(prep, [], namedUntil);
     time = prep.end;
   }
 
-  for (let round = 1; round <= settings.rounds; round++) {
-    const work: TimerPhase = { kind: 'work', round, start: time, end: time + settings.workSeconds };
+  for (const [index, { workSeconds, breakSeconds, station }] of layouts.entries()) {
+    const round = index + 1;
+    const work: TimerPhase = {
+      kind: 'work',
+      round,
+      start: time,
+      end: time + workSeconds,
+      ...(station && { station }),
+    };
     phases.push(work);
     cue('round-start', work.start, signals.roundStart);
 
@@ -137,19 +204,35 @@ export function buildTimerPlan(
       from: at - CALLOUT_MARGIN_SECONDS,
       to: at + CALLOUT_MARGIN_SECONDS,
     }));
-    for (const info of roundInfo(work, settings, switches)) {
+    /** When the next thing can be said at the start of the round. */
+    let speakAt = work.start + AFTER_BELL_SECONDS;
+    const isSaidAt = (at: number) =>
+      quiet.push({ from: at - BEFORE_ANNOUNCEMENT_SECONDS, to: at + ANNOUNCEMENT_SECONDS });
+    if (station && !isStationNamed) {
+      cues.push({ kind: 'station', at: speakAt, soundId: NO_SOUND, station });
+      isSaidAt(speakAt);
+      speakAt += ANNOUNCEMENT_SECONDS;
+    }
+    for (const info of roundInfo(work, settings, layouts.length, switches, speakAt)) {
       cue('round-info', info.at, ...info.sounds);
-      quiet.push({
-        from: info.at - BEFORE_ANNOUNCEMENT_SECONDS,
-        to: info.at + ANNOUNCEMENT_SECONDS,
-      });
+      isSaidAt(info.at);
+      if (info.at === speakAt) {
+        speakAt += ANNOUNCEMENT_SECONDS;
+      }
+    }
+
+    for (const turn of partnerTurns(work, settings, switches, turns.length)) {
+      const at = turn.start === work.start ? speakAt : turn.start + AFTER_SIGNAL_SECONDS;
+      turns.push(turn);
+      cue('turn', at, turnSoundId(settings.partnerRole, turn.side));
+      isSaidAt(at);
     }
 
     if (playsCallouts(settings)) {
       const gapAfter = (at: number) => {
         const gap =
           settings.minGapSeconds + random() * (settings.maxGapSeconds - settings.minGapSeconds);
-        const faster = gap * gapFactor(settings, work, at);
+        const faster = gap * gapFactor(settings, work, layouts.length, at);
         return Math.max(faster, Math.min(gap, MIN_FAST_GAP_SECONDS));
       };
       const last = work.end - settings.countdownSeconds - CALLOUT_MARGIN_SECONDS;
@@ -157,25 +240,35 @@ export function buildTimerPlan(
         if (quiet.some(({ from, to }) => at > from && at < to)) {
           continue;
         }
-        const soundId = pickSound(settings.soundIds, focused, previousCalloutId, random);
+        const side = turns.find((turn) => at >= turn.start && at < turn.end)?.side;
+        const ids =
+          side === 'b' && settings.partnerSoundIds.length > 0
+            ? settings.partnerSoundIds
+            : settings.soundIds;
+        const soundId = pickSound(ids, focused, previousCalloutId, random);
         cue('callout', at, soundId);
         previousCalloutId = soundId;
       }
     }
 
-    const isLast = round === settings.rounds;
+    const isLast = round === layouts.length;
     cue(isLast ? 'finish' : 'round-end', work.end, isLast ? signals.finish : signals.roundEnd);
     time = work.end;
 
-    if (!isLast && settings.breakSeconds > 0) {
+    isStationNamed = false;
+    if (breakSeconds > 0) {
+      const following = layouts.at(index + 1)?.station;
       const rest: TimerPhase = {
         kind: 'rest',
         round,
         start: time,
-        end: time + settings.breakSeconds,
+        end: time + breakSeconds,
+        ...(following && { station: following }),
       };
       phases.push(rest);
-      countdown(rest);
+      const namedUntil = nextStation(rest, AFTER_BELL_SECONDS);
+      isStationNamed = namedUntil !== undefined;
+      countdown(rest, [], namedUntil);
       time = rest.end;
     }
   }
@@ -184,8 +277,10 @@ export function buildTimerPlan(
   cues.sort((a, b) => a.at - b.at);
 
   return {
-    rounds: settings.rounds,
+    rounds: layouts.length,
     duration: time,
+    ...(turns.length > 0 && { partnerRole: settings.partnerRole }),
+    turns,
     intervalSeconds: settings.intervalSeconds,
     countdownSeconds: settings.countdownSeconds,
     phases,
@@ -202,6 +297,7 @@ export function buildBreakPlan(seconds: number, countdownSeconds: number): Timer
   return {
     rounds: 0,
     duration: seconds,
+    turns: [],
     intervalSeconds: 0,
     countdownSeconds,
     phases: [{ kind: 'rest', round: 0, start: 0, end: seconds }],
@@ -222,21 +318,23 @@ function intervalSwitches(work: TimerPhase, intervalSeconds: number): number[] {
 function roundInfo(
   work: TimerPhase,
   settings: TimerSettings,
+  rounds: number,
   switches: readonly number[],
+  start: number,
 ): { readonly at: number; readonly sounds: readonly [string, string?] }[] {
   const info: { at: number; sounds: readonly [string, string?] }[] = [];
   const countdownStart = work.end - settings.countdownSeconds;
-  const start = work.start + AFTER_BELL_SECONDS;
-  // "Round 1 of 1" says nothing.
+  // "Round 1 of 1" says nothing, and the rounds of a circuit are stations.
   if (
     settings.announceRounds &&
-    settings.rounds > 1 &&
+    rounds > 1 &&
+    !work.station &&
     start + ANNOUNCEMENT_SECONDS <= countdownStart
   ) {
-    const [first, next] = roundSoundIds(work.round, settings.rounds);
+    const [first, next] = roundSoundIds(work.round, rounds);
     info.push({ at: start, sounds: [first, next] });
   }
-  if (settings.announceHalfway && settings.workSeconds >= MIN_HALFWAY_ROUND_SECONDS) {
+  if (settings.announceHalfway && work.end - work.start >= MIN_HALFWAY_ROUND_SECONDS) {
     const middle = (work.start + work.end) / 2;
     // With an even number of intervals, one of them ends in the middle, with its own signal.
     const at = switches.includes(middle) ? middle + AFTER_BELL_SECONDS : middle;
@@ -247,14 +345,32 @@ function roundInfo(
   return info;
 }
 
+/** Who works when in a round. Turns alternate throughout, so both partners get the same number. */
+function partnerTurns(
+  work: TimerPhase,
+  { partnerMode }: TimerSettings,
+  switches: readonly number[],
+  turnsBefore: number,
+): PartnerTurn[] {
+  if (partnerMode === 'off') {
+    return [];
+  }
+  const starts = [work.start, ...(partnerMode === 'interval' ? switches : [])];
+  return starts.map((start, index) => ({
+    side: (turnsBefore + index) % 2 === 0 ? 'a' : 'b',
+    start,
+    end: starts.at(index + 1) ?? work.end,
+  }));
+}
+
 /** What callout gaps are multiplied with at a certain time; smaller is faster. */
-function gapFactor(settings: TimerSettings, work: TimerPhase, at: number): number {
+function gapFactor(settings: TimerSettings, work: TimerPhase, rounds: number, at: number): number {
   let factor = 1;
-  if (settings.fasterRounds && settings.rounds > 1) {
-    factor *= 1 - SPEED_UP * ((work.round - 1) / (settings.rounds - 1));
+  if (settings.fasterRounds && rounds > 1) {
+    factor *= 1 - SPEED_UP * ((work.round - 1) / (rounds - 1));
   }
   if (settings.finalSprint) {
-    const sprintSeconds = Math.min(SPRINT_SECONDS, settings.workSeconds / 2);
+    const sprintSeconds = Math.min(SPRINT_SECONDS, (work.end - work.start) / 2);
     if (at >= work.end - sprintSeconds) {
       factor *= SPEED_UP;
     }
@@ -298,12 +414,22 @@ export function lengthenPhase(plan: TimerPlan, phase: TimerPhase, seconds: numbe
       start: later(other.start),
       end: later(other.end),
     })),
+    turns: plan.turns.map((turn) => ({
+      ...turn,
+      start: later(turn.start),
+      end: later(turn.end),
+    })),
     cues: cues.sort((a, b) => a.at - b.at),
   };
 }
 
 export function phaseAt(plan: TimerPlan, elapsed: number): TimerPhase | undefined {
   return plan.phases.find((phase) => elapsed >= phase.start && elapsed < phase.end);
+}
+
+/** Whose turn it is, during the rounds of two partners. */
+export function turnAt(plan: TimerPlan, elapsed: number): PartnerTurn | undefined {
+  return plan.turns.find((turn) => elapsed >= turn.start && elapsed < turn.end);
 }
 
 export function intervalAt(

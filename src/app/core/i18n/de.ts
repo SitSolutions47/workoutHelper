@@ -148,6 +148,48 @@ export const de = {
     roundsSection: 'Runden',
     rounds: 'Anzahl Runden',
     roundsText: (rounds: number) => (rounds === 1 ? '1 Runde' : `${rounds} Runden`),
+    pattern: 'Aufbau',
+    patterns: {
+      equal: 'Gleiche Runden',
+      pyramid: 'Pyramide',
+      ascending: 'Länger werdend',
+      descending: 'Kürzer werdend',
+      circuit: 'Zirkel',
+    },
+    shortestRound: 'Kürzeste Runde',
+    longestRound: 'Längste Runde',
+    ladderStep: 'Unterschied je Runde',
+    ladder: (rounds: number, lengths: string) =>
+      `${rounds === 1 ? '1 Runde' : `${rounds} Runden`}: ${lengths}`,
+    tooManyRounds: 'Das ergibt mehr als 30 Runden. Wähle einen größeren Unterschied je Runde.',
+    stations: 'Stationen',
+    stationName: (station: number) => `Name von Station ${station}`,
+    stationUp: (name: string) => `${name} nach oben`,
+    stationRemove: (name: string) => `${name} entfernen`,
+    stationAdd: 'Station hinzufügen',
+    stationsHint: 'Die nächste Station wird in der Pause angesagt.',
+    stationWork: 'Zeit je Station',
+    stationChange: 'Wechselzeit',
+    laps: 'Durchgänge',
+    lapsText: (laps: number) => (laps === 1 ? '1 Durchgang' : `${laps} Durchgänge`),
+    lapBreak: 'Pause nach jedem Durchgang',
+    partnerSection: 'Partnermodus',
+    partnerMode: 'Wechsel',
+    partnerModes: {
+      off: 'Aus',
+      round: 'Jede Runde',
+      interval: 'In der Runde',
+    },
+    partnerRole: 'Aufgabe',
+    partnerRoles: {
+      attack: 'Angriff & Deckung',
+      pads: 'Pratzen',
+      work: 'Arbeit & Pause',
+    },
+    partnerEvery: (time: string) => `alle ${time}`,
+    partnerHint: 'Legt vorher fest, wer A und wer B ist. Die App sagt an, wer dran ist.',
+    partnerCallouts: 'Eigene Ansagen für B',
+    partnerCalloutsPick: 'Diese Ansagen kommen, wenn B dran ist. Die Auswahl oben gilt dann für A.',
     work: 'Rundendauer',
     rest: 'Pause',
     prep: 'Vorbereitung',
@@ -158,7 +200,7 @@ export const de = {
       'Teilt jede Runde in gleich lange Abschnitte, mit einem Signal bei jedem Wechsel.',
     intervalOption: (time: string, count: number) => `${time} (${count} Abschnitte)`,
     intervalUnfit: (time: string) => `${time} (passt nicht)`,
-    intervalFit: 'Das Intervall muss die Rundendauer glatt teilen. Wähle ein anderes Intervall.',
+    intervalFit: 'Das Intervall muss jede Runde glatt teilen. Wähle ein anderes Intervall.',
     countdown: 'Countdown',
     countdownHint: 'Zählt die letzten Sekunden jeder Runde, Pause und der Vorbereitung herunter.',
     countdownValue: (seconds: number) => (seconds === 0 ? 'Aus' : `${seconds} s`),
@@ -237,6 +279,24 @@ export const de = {
     rest: 'Pause',
     roundOf: (round: number, total: number) => `Runde ${round} von ${total}`,
     nextRound: (round: number, total: number) => `Gleich: Runde ${round} von ${total}`,
+    station: (station: number) => `Station ${station}`,
+    stationOf: (station: number, total: number) => `Station ${station} von ${total}`,
+    lapOf: (lap: number, total: number) => `Durchgang ${lap} von ${total}`,
+    nextStation: (name: string) => `Gleich: ${name}`,
+    partner: {
+      attack: {
+        a: { active: 'A greift an', passive: 'B verteidigt' },
+        b: { active: 'B greift an', passive: 'A verteidigt' },
+      },
+      pads: {
+        a: { active: 'A schlägt', passive: 'B hält' },
+        b: { active: 'B schlägt', passive: 'A hält' },
+      },
+      work: {
+        a: { active: 'A arbeitet', passive: 'B pausiert' },
+        b: { active: 'B arbeitet', passive: 'A pausiert' },
+      },
+    },
     intervalOf: (interval: number, total: number) => `Intervall ${interval} von ${total}`,
     nextSwitch: (time: string) => `Wechsel in ${time}`,
     totalRemaining: (time: string) => `Noch ${time} insgesamt`,
@@ -249,6 +309,8 @@ export const de = {
     finished: 'Geschafft!',
     finishedDetail: (rounds: number) =>
       rounds === 1 ? '1 Runde absolviert.' : `${rounds} Runden absolviert.`,
+    finishedLaps: (laps: number) =>
+      laps === 1 ? '1 Durchgang absolviert.' : `${laps} Durchgänge absolviert.`,
     again: 'Nochmal',
     back: 'Zurück',
     addNote: 'Notiz zum Training',
@@ -423,6 +485,9 @@ export const de = {
     history: 'Zuletzt verwendet',
     summary: {
       rest: (time: string) => `Pause ${time}`,
+      perStation: (time: string) => `${time} je Station`,
+      change: (time: string) => `Wechsel ${time}`,
+      partner: 'Partnermodus',
       interval: (time: string) => `alle ${time}`,
       callouts: (minGap: number, maxGap: number, sounds: number) =>
         `${decimal(minGap)}–${decimal(maxGap)} s · ${sounds === 1 ? '1 Sound' : `${sounds} Sounds`}`,
@@ -444,6 +509,12 @@ export const de = {
     renameGroupTitle: 'Gruppe umbenennen',
     groupDeleted: (name: string) => `Gruppe „${name}“ gelöscht, ihr Inhalt bleibt erhalten.`,
     defaultName: (rounds: number, work: string) => `${rounds} × ${work}`,
+    circuitName: (stations: number, laps: number) => `Zirkel ${laps} × ${stations} Stationen`,
+    ladderNames: {
+      pyramid: (shortest: string, longest: string) => `Pyramide ${shortest}–${longest}`,
+      ascending: (shortest: string, longest: string) => `Länger werdend ${shortest}–${longest}`,
+      descending: (shortest: string, longest: string) => `Kürzer werdend ${longest}–${shortest}`,
+    },
   },
   workouts: {
     heading: 'Workouts',
@@ -486,7 +557,92 @@ export const de = {
     adapt: 'Übernehmen',
     adaptLabel: (name: string) => `${name} übernehmen`,
     startLabel: (name: string) => `Start: ${name}`,
+    groupName: 'Vorlagen',
     items: {
+      technique: {
+        name: 'Technik',
+        description: 'Saubere Schläge und Kombinationen in ruhigem Tempo.',
+        notes: {
+          rope: 'Locker springen, Schultern entspannt.',
+          shadow: 'Jeden Schlag ganz ausführen und sofort zurück in die Deckung.',
+          combos:
+            'Angesagte Kombination langsam und sauber schlagen, danach lösen und neu aufstellen.',
+          bag: 'Nimm dir eine Kombination vor und wiederhole sie, bis sie flüssig läuft.',
+        },
+      },
+      anaerobic: {
+        name: 'Anaerobe Ausdauer',
+        description:
+          'Kurze Intervalle mit vollem Einsatz. Nur gut aufgewärmt und ausgeruht machen.',
+        notes: {
+          warmUp: 'Seilspringen, Schattenboxen und zum Schluss zwei kurze Antritte.',
+          bag: 'Volle 30 Sekunden mit maximalem Einsatz durchschlagen, in der Pause locker gehen.',
+          exercises: 'So viele saubere Wiederholungen wie möglich.',
+          stations: ['Burpees', 'Hocksprünge', 'Bergsteiger', 'Kniehebelauf'],
+        },
+      },
+      endurance: {
+        name: 'Grundlagenausdauer',
+        description: 'Lange, ruhige Runden. Du solltest dich dabei noch unterhalten können.',
+        notes: {
+          pace: 'Gleichmäßiges Tempo, ruhig durch die Nase atmen.',
+          shadow: 'Immer in Bewegung bleiben, leicht und ohne Pausen schlagen.',
+          bag: 'Viele leichte Schläge mit etwa halber Kraft.',
+        },
+      },
+      strength: {
+        name: 'Kraftausdauer',
+        description: 'Zirkel mit dem eigenen Körpergewicht, danach Sandsack mit müden Muskeln.',
+        notes: {
+          exercises: 'Saubere Ausführung geht vor Tempo.',
+          bag: 'Harte Einzelschläge und kurze Serien, zwischendurch die Deckung oben lassen.',
+          stations: [
+            'Liegestütze',
+            'Kniebeugen',
+            'Unterarmstütz',
+            'Ausfallschritte',
+            'Sit-ups',
+            'Burpees',
+          ],
+        },
+      },
+      speed: {
+        name: 'Schnelligkeit',
+        description: 'Sehr kurze Sprints mit langer Pause, danach Reaktion auf Ansagen.',
+        notes: {
+          rope: 'Alle 30 Sekunden für 5 Sekunden so schnell wie möglich springen.',
+          sprints:
+            'So schnell wie möglich schlagen, nicht so hart wie möglich. Pause voll ausnutzen.',
+          reaction: 'An Pratzen oder Sandsack: sofort auf die Ansage schlagen.',
+        },
+      },
+      defense: {
+        name: 'Deckung & Beinarbeit',
+        description: 'Ausweichen, Blocken und Bewegen auf Ansage, am Ende mit Kontern am Sandsack.',
+        notes: {
+          footwork: 'Kleine Schritte, Füße nie kreuzen.',
+          defense: 'Blick nach vorne, nur so weit ausweichen wie nötig.',
+          bag: 'Nach jeder Abwehr sofort kontern.',
+        },
+      },
+      partner: {
+        name: 'Partnertraining',
+        description: 'Partnerübungen mit Rollenwechsel, Pratzen und lockeres Sparring.',
+        notes: {
+          drills: 'Einer greift mit leichten Schlägen an, der andere verteidigt nur.',
+          pads: 'Wechselt mit jeder Runde, wer schlägt und wer hält.',
+          sparring: 'Leichter Kontakt, Technik vor Kraft.',
+        },
+      },
+      pyramid: {
+        name: 'Pyramide',
+        description: 'Runden von 1 bis 4 Minuten und zurück, für Tempohärte und Einteilung.',
+        notes: {
+          bag: 'Kurze Runden schnell, lange Runden gleichmäßig.',
+          core: 'Spannung halten und ruhig weiteratmen.',
+          stations: ['Unterarmstütz', 'Beinheben', 'Sit-ups', 'Bergsteiger'],
+        },
+      },
       beginner: {
         name: 'Einstieg',
         description: 'Kurze Runden von 2 Minuten zum Reinkommen, mit Schattenboxen und Sandsack.',

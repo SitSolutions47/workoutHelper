@@ -3,26 +3,72 @@
 
 <section class="card" aria-labelledby="timer-rounds-heading">
   <h2 id="timer-rounds-heading" class="section-heading">{{ t().timer.roundsSection }}</h2>
-  <app-stepper
-    [formField]="fields.rounds"
-    [label]="t().timer.rounds"
-    [step]="limits.rounds.step"
-    [valueText]="t().timer.roundsText"
+  <app-select-field
+    [value]="current.pattern"
+    (valueChange)="changePattern($event)"
+    [label]="t().timer.pattern"
+    [options]="patternOptions()"
   />
+  @if (current.pattern === 'circuit') {
+    <app-stations-editor [formField]="fields.stations" />
+    <app-stepper
+      [formField]="fields.laps"
+      [label]="t().timer.laps"
+      [step]="limits.laps.step"
+      [valueText]="t().timer.lapsText"
+    />
+  } @else if (!isLadder()) {
+    <app-stepper
+      [formField]="fields.rounds"
+      [label]="t().timer.rounds"
+      [step]="limits.rounds.step"
+      [valueText]="t().timer.roundsText"
+    />
+  }
   <app-stepper
     [formField]="fields.workSeconds"
-    [label]="t().timer.work"
+    [label]="lengthLabels().work"
     [step]="limits.workSeconds.step"
     [format]="formatClock"
     [valueText]="t().units.duration"
   />
+  @if (isLadder()) {
+    <app-stepper
+      [formField]="fields.peakSeconds"
+      [label]="t().timer.longestRound"
+      [step]="limits.workSeconds.step"
+      [format]="formatClock"
+      [valueText]="t().units.duration"
+    />
+    <app-stepper
+      [formField]="fields.stepSeconds"
+      [label]="t().timer.ladderStep"
+      [step]="limits.stepSeconds.step"
+      [format]="formatClock"
+      [valueText]="t().units.duration"
+    />
+    @if (tooManyRounds()) {
+      <p class="error-text" role="alert">{{ t().timer.tooManyRounds }}</p>
+    } @else {
+      <p class="hint ladder">{{ t().timer.ladder(lengths().length, ladderText()) }}</p>
+    }
+  }
   <app-stepper
     [formField]="fields.breakSeconds"
-    [label]="t().timer.rest"
+    [label]="lengthLabels().rest"
     [step]="limits.breakSeconds.step"
     [format]="formatClock"
     [valueText]="t().units.duration"
   />
+  @if (current.pattern === 'circuit' && current.laps > 1) {
+    <app-stepper
+      [formField]="fields.lapBreakSeconds"
+      [label]="t().timer.lapBreak"
+      [step]="limits.lapBreakSeconds.step"
+      [format]="formatClock"
+      [valueText]="t().units.duration"
+    />
+  }
   <app-stepper
     [formField]="fields.prepSeconds"
     [label]="t().timer.prep"
@@ -31,6 +77,48 @@
     [valueText]="t().units.duration"
   />
 </section>
+
+<ng-template #intervalSelect>
+  <app-select-field
+    [formField]="fields.intervalSeconds"
+    [label]="t().timer.interval"
+    [options]="intervalOptions()"
+    describedBy="timer-interval-hint"
+  />
+  @if (intervalInvalid()) {
+    <p class="error-text" role="alert">{{ t().timer.intervalFit }}</p>
+  }
+  <p id="timer-interval-hint" class="hint">{{ t().timer.intervalHint }}</p>
+</ng-template>
+
+<details #partnerPanel class="card panel">
+  <summary class="panel-summary">
+    <span class="panel-text">
+      <span class="section-heading">{{ t().timer.partnerSection }}</span>
+      <span class="panel-value">{{ partnerSummary() }}</span>
+    </span>
+    <app-icon class="panel-chevron" name="expand-more" />
+  </summary>
+  <div class="panel-body">
+    <app-select-field
+      [value]="current.partnerMode"
+      (valueChange)="changePartnerMode($event)"
+      [label]="t().timer.partnerMode"
+      [options]="partnerModes()"
+    />
+    @if (current.partnerMode !== 'off') {
+      <app-select-field
+        [formField]="fields.partnerRole"
+        [label]="t().timer.partnerRole"
+        [options]="partnerRoles()"
+      />
+    }
+    @if (current.partnerMode === 'interval') {
+      <ng-container [ngTemplateOutlet]="intervalSelect" />
+    }
+    <p class="hint">{{ t().timer.partnerHint }}</p>
+  </div>
+</details>
 
 <details class="card panel">
   <summary class="panel-summary">
@@ -55,6 +143,22 @@
           [soundIds]="current.soundIds"
         />
       }
+      @if (current.partnerMode !== 'off') {
+        <label class="toggle-row">
+          <span>{{ t().timer.partnerCallouts }}</span>
+          <input
+            type="checkbox"
+            role="switch"
+            class="switch"
+            [checked]="showsPartnerSounds()"
+            (change)="togglePartnerSounds($event)"
+          />
+        </label>
+        @if (showsPartnerSounds()) {
+          <p class="hint">{{ t().timer.partnerCalloutsPick }}</p>
+          <app-sound-picker class="sounds" [formField]="fields.partnerSoundIds" />
+        }
+      }
       <app-stepper
         [formField]="fields.minGapSeconds"
         [label]="t().timer.minGap"
@@ -70,7 +174,7 @@
         [valueText]="t().units.seconds"
       />
       <p class="hint">{{ t().timer.calloutsHint }}</p>
-      @if (current.rounds > 1) {
+      @if (lengths().length > 1) {
         <label class="toggle-row">
           <span>{{ t().timer.fasterRounds }}</span>
           <input type="checkbox" role="switch" class="switch" [formField]="fields.fasterRounds" />
@@ -96,16 +200,9 @@
     <app-icon class="panel-chevron" name="expand-more" />
   </summary>
   <div class="panel-body">
-    <app-select-field
-      [formField]="fields.intervalSeconds"
-      [label]="t().timer.interval"
-      [options]="intervalOptions()"
-      describedBy="timer-interval-hint"
-    />
-    @if (intervalInvalid()) {
-      <p class="error-text" role="alert">{{ t().timer.intervalFit }}</p>
+    @if (current.partnerMode !== 'interval') {
+      <ng-container [ngTemplateOutlet]="intervalSelect" />
     }
-    <p id="timer-interval-hint" class="hint">{{ t().timer.intervalHint }}</p>
     <app-stepper
       [formField]="fields.countdownSeconds"
       [label]="t().timer.countdown"
@@ -145,7 +242,7 @@
     }
     <app-sound-select [label]="t().timer.signals.roundEnd" [formField]="fields.signals.roundEnd" />
     <app-sound-select [label]="t().timer.signals.finish" [formField]="fields.signals.finish" />
-    @if (current.rounds > 1) {
+    @if (lengths().length > 1 && current.pattern !== 'circuit') {
       <label class="toggle-row">
         <span>{{ t().timer.announceRounds }}</span>
         <input type="checkbox" role="switch" class="switch" [formField]="fields.announceRounds" />

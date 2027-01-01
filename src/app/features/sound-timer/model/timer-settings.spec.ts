@@ -1,6 +1,7 @@
 import { form } from '@angular/forms/signals';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { roundLengths } from './round-layout';
 import {
   DEFAULT_SIGNALS,
   DEFAULT_TIMER_SETTINGS,
@@ -15,6 +16,7 @@ import {
   sameTimerSettings,
   timerSettingsSchema,
   usedSoundIds,
+  withPattern,
   withoutSound,
   workoutDuration,
 } from './timer-settings';
@@ -53,16 +55,16 @@ describe('sameTimerSettings', () => {
 
 describe('intervals', () => {
   it('only fit when they split the round into whole parts', () => {
-    expect(intervalFits(0, 180)).toBe(true);
-    expect(intervalFits(30, 180)).toBe(true);
-    expect(intervalFits(40, 180)).toBe(false);
-    expect(intervalFits(180, 180)).toBe(false);
-    expect(intervalFits(3, 180)).toBe(false);
+    expect(intervalFits(0, [180])).toBe(true);
+    expect(intervalFits(30, [180])).toBe(true);
+    expect(intervalFits(40, [180])).toBe(false);
+    expect(intervalFits(180, [180])).toBe(false);
+    expect(intervalFits(3, [180])).toBe(false);
   });
 
   it('offers every fitting interval from the minimum up to half the round', () => {
-    expect(intervalOptions(60)).toEqual([5, 6, 10, 12, 15, 20, 30]);
-    expect(intervalOptions(5)).toEqual([]);
+    expect(intervalOptions([60])).toEqual([5, 6, 10, 12, 15, 20, 30]);
+    expect(intervalOptions([5])).toEqual([]);
   });
 });
 
@@ -166,6 +168,7 @@ describe('parseTimerSettings', () => {
     };
 
     expect(parseTimerSettings(legacy)).toEqual({
+      ...DEFAULT_TIMER_SETTINGS,
       ...legacy,
       intervalSeconds: 0,
       countdownSeconds: 0,
@@ -233,5 +236,69 @@ describe('focusedSounds', () => {
     expect(sameTimerSettings(plain, settings(['a', 'b'], ['x']))).toBe(true);
     expect(sameTimerSettings(plain, settings(['a', 'b'], ['a']))).toBe(false);
     expect(sameTimerSettings(plain, { ...plain, announceRounds: true })).toBe(false);
+  });
+});
+
+describe('round patterns', () => {
+  const CIRCUIT: TimerSettings = {
+    ...DEFAULT_TIMER_SETTINGS,
+    pattern: 'circuit',
+    stations: ['Squats', 'Plank'],
+    laps: 3,
+    workSeconds: 40,
+    breakSeconds: 20,
+    lapBreakSeconds: 60,
+  };
+  const PYRAMID: TimerSettings = {
+    ...DEFAULT_TIMER_SETTINGS,
+    pattern: 'pyramid',
+    workSeconds: 60,
+    peakSeconds: 180,
+    stepSeconds: 60,
+    breakSeconds: 30,
+  };
+
+  it('count with their own lengths and breaks', () => {
+    expect(workoutDuration(PYRAMID)).toBe(10 + 9 * 60 + 4 * 30);
+    expect(workoutDuration(CIRCUIT)).toBe(10 + 6 * 40 + 3 * 20 + 2 * 60);
+  });
+
+  it('survive being stored', () => {
+    for (const settings of [CIRCUIT, PYRAMID, { ...PYRAMID, partnerMode: 'round' as const }]) {
+      expect(parseTimerSettings(JSON.parse(JSON.stringify(settings)))).toEqual(settings);
+    }
+  });
+
+  it('become equal rounds when stored values make no sense', () => {
+    expect(parseTimerSettings({ ...CIRCUIT, stations: ['One'] })?.pattern).toBe('equal');
+    expect(parseTimerSettings({ ...PYRAMID, peakSeconds: 30 })?.pattern).toBe('equal');
+    expect(parseTimerSettings({ ...PYRAMID, peakSeconds: 3600, stepSeconds: 5 })?.pattern).toBe(
+      'equal',
+    );
+    expect(parseTimerSettings({ ...PYRAMID, pattern: 'spiral' })?.pattern).toBe('equal');
+  });
+
+  it('only accept intervals that fit every round', () => {
+    expect(intervalOptions([60, 90, 120])).toEqual([5, 6, 10, 15, 30]);
+    expect(intervalFits(60, [60, 120])).toBe(true);
+    expect(intervalFits(40, [60, 120])).toBe(false);
+  });
+
+  it('differ when something visible differs', () => {
+    expect(sameTimerSettings(CIRCUIT, { ...CIRCUIT, stations: ['Squats', 'Lunges'] })).toBe(false);
+    expect(sameTimerSettings(CIRCUIT, { ...CIRCUIT, lapBreakSeconds: 90 })).toBe(false);
+    // The number of equal rounds isn't shown for a circuit.
+    expect(sameTimerSettings(CIRCUIT, { ...CIRCUIT, rounds: 9 })).toBe(true);
+  });
+
+  it('start with sensible lengths when switching', () => {
+    const pyramid = withPattern(DEFAULT_TIMER_SETTINGS, 'pyramid', []);
+    expect(roundLengths(pyramid)).toEqual([60, 120, 180, 120, 60]);
+    expect(withPattern(pyramid, 'equal', []).workSeconds).toBe(180);
+
+    const circuit = withPattern(DEFAULT_TIMER_SETTINGS, 'circuit', ['Squats', 'Plank']);
+    expect(circuit.stations).toEqual(['Squats', 'Plank']);
+    expect(circuit.workSeconds).toBeLessThan(60);
+    expect(roundLengths(withPattern(circuit, 'pyramid', []))).toEqual(roundLengths(pyramid));
   });
 });

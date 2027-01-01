@@ -141,5 +141,17 @@
     ["next-part", "Nächster Teil", "Next part"],
     ["finished", "Training beendet", "Workout finished"],
     ["well-done", "Geschafft!", "Well done!"]
+  ],
+  "stations": [
+    ["first", "Erste Station", "First station"],
+    ["next", "Als Nächstes", "Next up"]
+  ],
+  "partner": [
+    ["a-attack", "Partner A, Angriff!", "Partner A, attack!"],
+    ["b-attack", "Partner B, Angriff!", "Partner B, attack!"],
+    ["a-pads", "Partner A, schlagen!", "Partner A, punch!"],
+    ["b-pads", "Partner B, schlagen!", "Partner B, punch!"],
+    ["a-work", "Partner A, los!", "Partner A, go!"],
+    ["b-work", "Partner B, los!", "Partner B, go!"]
   ]
 }

@@ -65,6 +65,9 @@ export class App {
 
     // Loaded separately, so it doesn't hold up the start of the app.
     afterNextRender(() => {
+      import('./features/sound-timer/services/starter-workouts')
+        .then(({ StarterWorkouts }) => injector.get(StarterWorkouts).addOnce())
+        .catch(() => undefined);
       import('./features/sound-timer/services/sound-downloads')
         .then(({ SoundDownloads }) => injector.get(SoundDownloads).start())
         .catch(() => undefined);

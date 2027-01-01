@@ -260,13 +260,13 @@ describe('ActiveListener', () => {
 
   it('asks back when a name is unknown or fits several', async () => {
     const favorites = TestBed.inject(Favorites);
-    favorites.create(DEFAULT_TIMER_SETTINGS, { name: 'Technik Freitag' });
-    favorites.create(DEFAULT_TIMER_SETTINGS, { name: 'Technik Montag' });
+    favorites.create(DEFAULT_TIMER_SETTINGS, { name: 'Sparring Freitag' });
+    favorites.create(DEFAULT_TIMER_SETTINGS, { name: 'Sparring Montag' });
     await create();
     await startListening();
-    await hear('Starte Technik');
+    await hear('Starte Sparring');
     expect(text('.feedback-message')).toBe(
-      'Mehrere passen: Technik Montag, Technik Freitag. Sag den ganzen Namen.',
+      'Mehrere passen: Sparring Montag, Sparring Freitag. Sag den ganzen Namen.',
     );
     await hear('Starte Yoga');
     expect(text('.feedback-message')).toBe('Kein Timer oder Workout namens „Yoga“ gefunden.');

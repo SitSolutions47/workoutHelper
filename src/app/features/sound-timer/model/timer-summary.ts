@@ -1,5 +1,6 @@
 import { formatClock } from '../../../core/format/format-clock';
 import { Translations } from '../../../core/i18n/de';
+import { isLadder, roundCount } from './round-layout';
 import { TimerSettings, playsCallouts } from './timer-settings';
 import { Workout, totalDuration, totalRounds } from './workout';
 
@@ -12,9 +13,17 @@ export function summarizeSettings(settings: TimerSettings, t: Translations): str
 export function summarizeDetails(settings: TimerSettings, t: Translations): string {
   const s = t.presets.summary;
   const parts: string[] = [];
-  // A single round has no breaks.
-  if (settings.rounds > 1) {
+  if (settings.pattern === 'circuit') {
+    parts.push(
+      s.perStation(formatClock(settings.workSeconds)),
+      s.change(formatClock(settings.breakSeconds)),
+    );
+  } else if (roundCount(settings) > 1) {
+    // A single round has no breaks.
     parts.push(s.rest(formatClock(settings.breakSeconds)));
+  }
+  if (settings.partnerMode !== 'off') {
+    parts.push(s.partner);
   }
   if (settings.intervalSeconds > 0) {
     parts.push(s.interval(formatClock(settings.intervalSeconds)));
@@ -29,7 +38,13 @@ export function summarizeDetails(settings: TimerSettings, t: Translations): stri
 
 /** Short title for a configuration the user hasn't named, e.g. `3 × 3:00`. */
 export function settingsTitle(settings: TimerSettings, t: Translations): string {
-  return t.presets.defaultName(settings.rounds, formatClock(settings.workSeconds));
+  const { pattern, rounds, workSeconds, peakSeconds, stations, laps } = settings;
+  if (pattern === 'circuit') {
+    return t.presets.circuitName(stations.length, laps);
+  }
+  return isLadder(pattern)
+    ? t.presets.ladderNames[pattern](formatClock(workSeconds), formatClock(peakSeconds))
+    : t.presets.defaultName(rounds, formatClock(workSeconds));
 }
 
 /** One line describing a workout, e.g. `7 parts · 8 rounds · 46 min`. */

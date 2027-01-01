@@ -101,10 +101,14 @@ export class SessionCommands {
     return message;
   }
 
-  /** E.g. "Runde 3 von 6"; in a break, the round after it. */
+  /** E.g. "Runde 3 von 6" or "Kniebeugen"; in a break, what comes after it. */
   private round(): string {
     const t = this.t().run;
     const phase = this.session.phase();
+    if (phase?.station) {
+      const name = phase.station.name.trim() || t.station(phase.station.station);
+      return phase.kind === 'work' ? name : t.nextStation(name);
+    }
     const rounds = this.session.plan()?.rounds ?? 0;
     if (!phase || rounds === 0) {
       return this.session.part()?.title ?? '';

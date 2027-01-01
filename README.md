@@ -16,6 +16,11 @@ combinations, colors, signal tones — so you react instead of anticipating.
 
 - Rounds, round duration, break, a preparation countdown, intervals within a round, and a countdown
   at the end of each phase
+- Rounds are all equal, rise and fall like a pyramid (1-2-3-2-1 minutes), only get longer or shorter,
+  or form a circuit: named stations with a short change between them, done for several laps. The next
+  station is announced during the break
+- Partner mode says whose turn it is ("Partner A, attack!"), switching with every round or within the
+  rounds. Each partner can have their own callouts
 - Callouts are off by default; once turned on, pick any of about 200 sounds and the random gap
   between them (e.g. 5–10 s). Some of them can come up more often, and they can get faster from round
   to round or in the last 30 seconds of a round
@@ -29,8 +34,10 @@ combinations, colors, signal tones — so you react instead of anticipating.
 
 A complete training made of several timers and breaks that run one after another. Each part has a
 title, a note shown while it runs, and an announcement ("Technique", "3 minute break", an own
-sound, or the title read by the device's voice). Ready-made workouts (getting started, amateur and pro
-distance, Tabata …) can be started right away or added and changed.
+sound, or the title read by the device's voice). Ready-made workouts can be started right away or added
+and changed. The ones with a focus (technique, anaerobic endurance, strength, speed, defense, partner
+training …) are put into the list once, in a group called "Vorlagen" / "Templates", which can be
+changed or deleted like anything else.
 
 ### Menus, order and groups
 
@@ -138,6 +145,7 @@ src/app/
       grouped-entries/, list-actions/, order-page/  lists with groups, their menus and sorting
       workout*/, step-editor/, templates-page/  workout list, editor and ready-made workouts
       own-sound*/  recording and managing own sounds
+      stations-editor/  the stations of a circuit
       sounds/      the sound catalog
     training-log/ the log and its entries
     share/       QR codes, files and links for timers and workouts

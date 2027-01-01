@@ -51,7 +51,9 @@ export interface SharedPackage {
 }
 
 /** Raised when a change makes older apps misread what newer ones send. */
-const FORMAT_VERSION = 2;
+const FORMAT_VERSION = 3;
+/** Older apps would turn pyramids, circuits and partner timers into ordinary rounds. */
+const VERSION_BEFORE_PATTERNS = 2;
 /** Groups came later. Everything else can still be read by older apps. */
 const VERSION_BEFORE_GROUPS = 1;
 const MAX_GROUP_ENTRIES = 200;
@@ -80,12 +82,25 @@ export function entriesOf(item: SharedItem): readonly SharedEntry[] {
 export function pack({ item, sounds }: SharedPackage): unknown {
   return {
     app: APP_MARKER,
-    v: item.kind === 'group' ? FORMAT_VERSION : VERSION_BEFORE_GROUPS,
+    v: requiredVersion(item),
     ...(item.kind === 'group'
       ? { group: { n: item.name, e: item.entries.map(packEntry) } }
       : packEntry(item)),
     ...(sounds.length > 0 ? { sounds } : {}),
   };
+}
+
+/** The oldest format that can express the item. */
+function requiredVersion(item: SharedItem): number {
+  const settings = entriesOf(item).flatMap((entry) =>
+    entry.kind === 'timer'
+      ? [entry.settings]
+      : entry.workout.steps.flatMap((step) => (step.kind === 'timer' ? [step.settings] : [])),
+  );
+  if (settings.some(({ pattern, partnerMode }) => pattern !== 'equal' || partnerMode !== 'off')) {
+    return FORMAT_VERSION;
+  }
+  return item.kind === 'group' ? VERSION_BEFORE_PATTERNS : VERSION_BEFORE_GROUPS;
 }
 
 function packEntry(entry: SharedEntry) {
@@ -128,6 +143,7 @@ export function replaceOwnSounds(
   const inSettings = (settings: TimerSettings): TimerSettings => ({
     ...settings,
     soundIds: settings.soundIds.map(replace).filter((id) => id !== NO_SOUND),
+    partnerSoundIds: settings.partnerSoundIds.map(replace).filter((id) => id !== NO_SOUND),
     focusIds: settings.focusIds.map(replace).filter((id) => id !== NO_SOUND),
     signals: {
       roundStart: replace(settings.signals.roundStart),

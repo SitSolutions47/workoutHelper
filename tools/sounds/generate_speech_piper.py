@@ -37,7 +37,7 @@ GERMAN_SPELLING = [
     ("Doppel-Jab", "Doppelter Dschäb"), ("Jab", "Dschäb"), ("Cross", "Kross"),
     ("Overhand", "Owerhänd"), ("Warm-up", "Worm App"), ("Cool-down", "Kuhl Daun"),
     ("Burpees", "Burpis"), ("Sit-ups", "Sitt Aps"), ("Technik-Teil", "Technikteil"),
-    ("Kraft-Teil", "Kraft Teil"),
+    ("Kraft-Teil", "Kraft Teil"), ("Partner A,", "Partner Ah,"),
 ]
 
 

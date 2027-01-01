@@ -140,6 +140,49 @@ export const en: Translations = {
     roundsSection: 'Rounds',
     rounds: 'Number of rounds',
     roundsText: (rounds: number) => (rounds === 1 ? '1 round' : `${rounds} rounds`),
+    pattern: 'Structure',
+    patterns: {
+      equal: 'Equal rounds',
+      pyramid: 'Pyramid',
+      ascending: 'Getting longer',
+      descending: 'Getting shorter',
+      circuit: 'Circuit',
+    },
+    shortestRound: 'Shortest round',
+    longestRound: 'Longest round',
+    ladderStep: 'Difference per round',
+    ladder: (rounds: number, lengths: string) =>
+      `${rounds === 1 ? '1 round' : `${rounds} rounds`}: ${lengths}`,
+    tooManyRounds: 'That makes more than 30 rounds. Pick a larger difference per round.',
+    stations: 'Stations',
+    stationName: (station: number) => `Name of station ${station}`,
+    stationUp: (name: string) => `Move ${name} up`,
+    stationRemove: (name: string) => `Remove ${name}`,
+    stationAdd: 'Add station',
+    stationsHint: 'The next station is announced during the break.',
+    stationWork: 'Time per station',
+    stationChange: 'Time to change',
+    laps: 'Laps',
+    lapsText: (laps: number) => (laps === 1 ? '1 lap' : `${laps} laps`),
+    lapBreak: 'Break after each lap',
+    partnerSection: 'Partner mode',
+    partnerMode: 'Switch',
+    partnerModes: {
+      off: 'Off',
+      round: 'Every round',
+      interval: 'Within the round',
+    },
+    partnerRole: 'Task',
+    partnerRoles: {
+      attack: 'Attack & defense',
+      pads: 'Pads',
+      work: 'Work & rest',
+    },
+    partnerEvery: (time: string) => `every ${time}`,
+    partnerHint: 'Agree on who is A and who is B. The app says whose turn it is.',
+    partnerCallouts: 'Separate callouts for B',
+    partnerCalloutsPick:
+      'These callouts come when it’s B’s turn. The selection above is then for A.',
     work: 'Round duration',
     rest: 'Break',
     prep: 'Get ready',
@@ -149,7 +192,7 @@ export const en: Translations = {
     intervalHint: 'Splits every round into equal parts, with a signal at each switch.',
     intervalOption: (time: string, count: number) => `${time} (${count} parts)`,
     intervalUnfit: (time: string) => `${time} (doesn’t fit)`,
-    intervalFit: 'The interval must divide the round duration evenly. Pick another interval.',
+    intervalFit: 'The interval must divide every round evenly. Pick another interval.',
     countdown: 'Countdown',
     countdownHint: 'Counts down the last seconds of every round, break and the get-ready phase.',
     countdownValue: (seconds: number) => (seconds === 0 ? 'Off' : `${seconds} s`),
@@ -228,6 +271,24 @@ export const en: Translations = {
     rest: 'Break',
     roundOf: (round: number, total: number) => `Round ${round} of ${total}`,
     nextRound: (round: number, total: number) => `Up next: round ${round} of ${total}`,
+    station: (station: number) => `Station ${station}`,
+    stationOf: (station: number, total: number) => `Station ${station} of ${total}`,
+    lapOf: (lap: number, total: number) => `Lap ${lap} of ${total}`,
+    nextStation: (name: string) => `Next: ${name}`,
+    partner: {
+      attack: {
+        a: { active: 'A attacks', passive: 'B defends' },
+        b: { active: 'B attacks', passive: 'A defends' },
+      },
+      pads: {
+        a: { active: 'A punches', passive: 'B holds' },
+        b: { active: 'B punches', passive: 'A holds' },
+      },
+      work: {
+        a: { active: 'A works', passive: 'B rests' },
+        b: { active: 'B works', passive: 'A rests' },
+      },
+    },
     intervalOf: (interval: number, total: number) => `Interval ${interval} of ${total}`,
     nextSwitch: (time: string) => `Switch in ${time}`,
     totalRemaining: (time: string) => `${time} left in total`,
@@ -240,6 +301,7 @@ export const en: Translations = {
     finished: 'Done!',
     finishedDetail: (rounds: number) =>
       rounds === 1 ? '1 round completed.' : `${rounds} rounds completed.`,
+    finishedLaps: (laps: number) => (laps === 1 ? '1 lap completed.' : `${laps} laps completed.`),
     again: 'Again',
     back: 'Back',
     addNote: 'Add a note',
@@ -409,6 +471,9 @@ export const en: Translations = {
     history: 'Recently used',
     summary: {
       rest: (time: string) => `Break ${time}`,
+      perStation: (time: string) => `${time} per station`,
+      change: (time: string) => `Change ${time}`,
+      partner: 'Partner mode',
       interval: (time: string) => `every ${time}`,
       callouts: (minGap: number, maxGap: number, sounds: number) =>
         `${decimal(minGap)}–${decimal(maxGap)} s · ${sounds === 1 ? '1 sound' : `${sounds} sounds`}`,
@@ -430,6 +495,12 @@ export const en: Translations = {
     renameGroupTitle: 'Rename group',
     groupDeleted: (name: string) => `Deleted group “${name}”, its contents were kept.`,
     defaultName: (rounds: number, work: string) => `${rounds} × ${work}`,
+    circuitName: (stations: number, laps: number) => `Circuit ${laps} × ${stations} stations`,
+    ladderNames: {
+      pyramid: (shortest: string, longest: string) => `Pyramid ${shortest}–${longest}`,
+      ascending: (shortest: string, longest: string) => `Getting longer ${shortest}–${longest}`,
+      descending: (shortest: string, longest: string) => `Getting shorter ${longest}–${shortest}`,
+    },
   },
   workouts: {
     heading: 'Workouts',
@@ -552,7 +623,82 @@ export const en: Translations = {
     adapt: 'Add',
     adaptLabel: (name) => `Add ${name} to my workouts`,
     startLabel: (name) => `Start: ${name}`,
+    groupName: 'Templates',
     items: {
+      technique: {
+        name: 'Technique',
+        description: 'Clean punches and combinations at a calm pace.',
+        notes: {
+          rope: 'Jump loosely, shoulders relaxed.',
+          shadow: 'Finish every punch and bring your hand straight back to your guard.',
+          combos: 'Throw the called combination slowly and cleanly, then step out and reset.',
+          bag: 'Pick one combination and repeat it until it flows.',
+        },
+      },
+      anaerobic: {
+        name: 'Anaerobic endurance',
+        description: 'Short intervals at full effort. Only do this well rested and warmed up.',
+        notes: {
+          warmUp: 'Jump rope, shadow boxing and two short sprints at the end.',
+          bag: 'Punch at maximum effort for the full 30 seconds, walk loosely during the break.',
+          exercises: 'As many clean repetitions as possible.',
+          stations: ['Burpees', 'Jump squats', 'Mountain climbers', 'High knees'],
+        },
+      },
+      endurance: {
+        name: 'Basic endurance',
+        description: 'Long, calm rounds. You should still be able to talk.',
+        notes: {
+          pace: 'Steady pace, breathe calmly through your nose.',
+          shadow: 'Keep moving, punch lightly and without stopping.',
+          bag: 'Many light punches with about half your power.',
+        },
+      },
+      strength: {
+        name: 'Strength endurance',
+        description: 'A bodyweight circuit, then the heavy bag with tired muscles.',
+        notes: {
+          exercises: 'Good form comes before speed.',
+          bag: 'Hard single punches and short series, guard up in between.',
+          stations: ['Push-ups', 'Squats', 'Plank', 'Lunges', 'Sit-ups', 'Burpees'],
+        },
+      },
+      speed: {
+        name: 'Speed',
+        description: 'Very short sprints with long breaks, then reacting to callouts.',
+        notes: {
+          rope: 'Every 30 seconds, jump as fast as you can for 5 seconds.',
+          sprints: 'Punch as fast as you can, not as hard as you can. Use the full break.',
+          reaction: 'On pads or the heavy bag: punch as soon as you hear the callout.',
+        },
+      },
+      defense: {
+        name: 'Defense & footwork',
+        description: 'Slip, block and move on command, with counters on the heavy bag at the end.',
+        notes: {
+          footwork: 'Small steps, never cross your feet.',
+          defense: 'Eyes forward, only move as far as you need to.',
+          bag: 'Counter right after every defense.',
+        },
+      },
+      partner: {
+        name: 'Partner training',
+        description: 'Partner drills with changing roles, pads and light sparring.',
+        notes: {
+          drills: 'One attacks with light punches, the other one only defends.',
+          pads: 'Every round, switch who punches and who holds.',
+          sparring: 'Light contact, technique before power.',
+        },
+      },
+      pyramid: {
+        name: 'Pyramid',
+        description: 'Rounds from 1 to 4 minutes and back, to learn to pace yourself.',
+        notes: {
+          bag: 'Short rounds fast, long rounds steady.',
+          core: 'Keep the tension and keep breathing calmly.',
+          stations: ['Plank', 'Leg raises', 'Sit-ups', 'Mountain climbers'],
+        },
+      },
       beginner: {
         name: 'Getting started',
         description: 'Short 2-minute rounds of shadow boxing and heavy bag.',

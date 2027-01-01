@@ -3,6 +3,7 @@ import { createId } from '../../../core/id/create-id';
 import { asNumber, asRecord, asText, parseList } from '../../../core/storage/parse';
 import { NO_SOUND, isAnnouncementId } from '../sounds/sound-catalog';
 import { Groupable } from './group';
+import { roundCount } from './round-layout';
 import {
   DEFAULT_TIMER_SETTINGS,
   TimerSettings,
@@ -135,7 +136,7 @@ export function totalDuration(workout: Workout): number {
 
 export function totalRounds(workout: Workout): number {
   return workout.steps.reduce(
-    (total, step) => total + (step.kind === 'timer' ? step.settings.rounds : 0),
+    (total, step) => total + (step.kind === 'timer' ? roundCount(step.settings) : 0),
     0,
   );
 }

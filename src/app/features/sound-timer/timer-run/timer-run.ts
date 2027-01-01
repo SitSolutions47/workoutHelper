@@ -26,7 +26,11 @@ import { TimerSession } from '../services/timer-session';
   imports: [Icon, RouterLink, VoiceToggle],
   templateUrl: './timer-run.html',
   styleUrls: ['./timer-run.scss', './large-display.scss'],
-  host: { '[class]': `'phase-' + phaseKind()`, '[class.large]': 'display.isOn()' },
+  host: {
+    '[class]': `'phase-' + phaseKind()`,
+    '[class.large]': 'display.isOn()',
+    '[class.titled]': 'roundTitle() !== undefined',
+  },
 })
 export class TimerRun {
   private readonly i18n = inject(I18n);
@@ -52,13 +56,31 @@ export class TimerRun {
       case 'done':
         return t.finished;
       case 'work':
-        return t.work;
+        return this.roundTitle() ?? t.work;
       case 'rest':
         return part?.kind === 'break' ? part.title : t.rest;
       default:
         return t.prep;
     }
   });
+
+  /** What the two partners do right now. */
+  private readonly partner = computed(() => {
+    const turn = this.session.turn();
+    const role = this.session.plan()?.partnerRole;
+    return turn && role ? this.t().run.partner[role][turn.side] : undefined;
+  });
+
+  /** The station of a circuit that is running, or the one after the break. */
+  private readonly stationName = computed(() => {
+    const station = this.session.phase()?.station;
+    return station && (station.name.trim() || this.t().run.station(station.station));
+  });
+
+  /** What a round is about, if it's more than a number. */
+  protected readonly roundTitle = computed(() =>
+    this.phaseKind() === 'work' ? (this.partner()?.active ?? this.stationName()) : undefined,
+  );
 
   /** Title of the current timer of a workout; a break's title is already the heading. */
   protected readonly partTitle = computed(() => {
@@ -75,13 +97,31 @@ export class TimerRun {
     const rounds = this.session.plan()?.rounds ?? 0;
     const phase = this.session.phase();
     if (this.status() === 'finished') {
-      return this.isWorkout() ? t.workoutFinished : t.finishedDetail(rounds);
+      const laps = this.session.plan()?.phases[0]?.station?.laps;
+      return this.isWorkout()
+        ? t.workoutFinished
+        : laps !== undefined
+          ? t.finishedLaps(laps)
+          : t.finishedDetail(rounds);
     }
     if (!phase || rounds === 0) {
       return '';
     }
+    const { station } = phase;
+    if (station) {
+      const position = [
+        t.stationOf(station.station, station.stations),
+        station.laps > 1 ? t.lapOf(station.lap, station.laps) : '',
+      ];
+      return phase.kind === 'work'
+        ? [this.partner()?.passive, this.partner() && this.stationName(), ...position]
+            .filter(Boolean)
+            .join(' · ')
+        : t.nextStation(this.stationName() ?? '');
+    }
     const interval = this.session.interval();
-    const intervalText = interval ? t.intervalOf(interval.index, interval.count) : '';
+    const intervalText =
+      this.partner()?.passive ?? (interval ? t.intervalOf(interval.index, interval.count) : '');
     // "Round 1 of 1" says nothing.
     if (rounds === 1) {
       return phase.kind === 'work' ? intervalText : '';
@@ -89,7 +129,13 @@ export class TimerRun {
     if (phase.kind !== 'work') {
       return t.nextRound(phase.kind === 'rest' ? phase.round + 1 : 1, rounds);
     }
-    return [t.roundOf(phase.round, rounds), intervalText].filter(Boolean).join(' · ');
+    return [
+      this.partner() && intervalText,
+      t.roundOf(phase.round, rounds),
+      !this.partner() && intervalText,
+    ]
+      .filter(Boolean)
+      .join(' · ');
   });
 
   /** The workout's parts as a strip, sized by their duration. */
@@ -133,20 +179,24 @@ export class TimerRun {
       : [];
   });
 
+  /** The rounds as a strip, sized by their length. Of a circuit, only the current lap is shown. */
   protected readonly roundMarks = computed(() => {
-    const rounds = this.session.plan()?.rounds ?? 0;
+    const phases = this.session.plan()?.phases ?? [];
     const phase = this.session.phase();
     const finished = this.status() === 'finished';
-    return Array.from({ length: rounds }, (_, i) => {
-      const round = i + 1;
-      if (
-        finished ||
-        (phase && (round < phase.round || (round === phase.round && phase.kind === 'rest')))
-      ) {
-        return 'done';
-      }
-      return phase?.kind === 'work' && round === phase.round ? 'current' : 'todo';
-    });
+    const lap = phase ? phase.station?.lap : phases.at(-1)?.station?.lap;
+    return phases
+      .filter(({ kind, station }) => kind === 'work' && station?.lap === lap)
+      .map(({ round, start, end }) => ({
+        seconds: end - start,
+        state:
+          finished ||
+          (phase && (round < phase.round || (round === phase.round && phase.kind === 'rest')))
+            ? 'done'
+            : phase?.kind === 'work' && round === phase.round
+              ? 'current'
+              : 'todo',
+      }));
   });
 
   /** Spoken on phase changes only; the ticking clock itself is not announced. */

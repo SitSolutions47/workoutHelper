@@ -6,6 +6,16 @@ import {
   isSignalId,
   sortCalloutIds,
 } from '../sounds/sound-catalog';
+import { asText } from '../../../core/storage/parse';
+import {
+  ROUND_PATTERNS,
+  RoundPattern,
+  RoundSettings,
+  isLadder,
+  roundCount,
+  roundLayouts,
+  roundLengths,
+} from './round-layout';
 
 export const SIGNAL_EVENTS = ['roundStart', 'interval', 'countdown', 'roundEnd', 'finish'] as const;
 
@@ -14,11 +24,40 @@ export type SignalEvent = (typeof SIGNAL_EVENTS)[number];
 /** Sound id per timer event, or `NO_SOUND`. The countdown may also be {@link SPOKEN_COUNTDOWN}. */
 export type SignalSounds = Record<SignalEvent, string>;
 
+/**
+ * For two people who take turns: one works, the other one holds or defends. They switch with every
+ * round, or with every interval within the rounds.
+ */
+export const PARTNER_MODES = ['off', 'round', 'interval'] as const;
+
+export type PartnerMode = (typeof PARTNER_MODES)[number];
+
+/** What the one whose turn it is does: attack while the other defends, hit pads, or just work. */
+export const PARTNER_ROLES = ['attack', 'pads', 'work'] as const;
+
+export type PartnerRole = (typeof PARTNER_ROLES)[number];
+
 export interface TimerSettings {
   prepSeconds: number;
+  /** How rounds follow each other. It decides which of the following settings matter. */
+  pattern: RoundPattern;
+  /** Number of equal rounds; other patterns have their own way to count, see `roundCount`. */
   rounds: number;
+  /** Length of a round, or of the shortest one. */
   workSeconds: number;
+  /** Break between two rounds, or the change between two stations of a circuit. */
   breakSeconds: number;
+  /** Length of the longest round when they differ. */
+  peakSeconds: number;
+  /** How much longer or shorter each round is than the one before it. */
+  stepSeconds: number;
+  /** Names of the stations of a circuit; empty ones are only numbered. */
+  stations: string[];
+  /** How often all stations of a circuit are done. */
+  laps: number;
+  lapBreakSeconds: number;
+  partnerMode: PartnerMode;
+  partnerRole: PartnerRole;
   /** Splits every round into equal parts with a signal between them; 0 is off. */
   intervalSeconds: number;
   /** Counts down the last seconds of every round, break and the preparation; 0 is off. */
@@ -30,6 +69,8 @@ export interface TimerSettings {
   maxGapSeconds: number;
   /** Callout sound ids, in catalog order. */
   soundIds: string[];
+  /** Callouts for the second partner's turns; the same as for the first one if empty. */
+  partnerSoundIds: string[];
   /** Callouts that come up more often. May name sounds that aren't selected (anymore). */
   focusIds: string[];
   /** Callouts get closer together from round to round. */
@@ -58,7 +99,16 @@ export const TIMER_LIMITS = {
   // An interval of at least 5 s leaves room for its signal; the step is unused (a list is offered).
   intervalSeconds: { min: 5, max: 1800, step: 1 },
   countdownSeconds: { min: 0, max: 10, step: 1 },
+  stepSeconds: { min: 5, max: 1800, step: 5 },
+  laps: { min: 1, max: 10, step: 1 },
+  lapBreakSeconds: { min: 0, max: 900, step: 5 },
 } as const satisfies Record<string, Limit>;
+
+/** Typical for a circuit; a boxing round would be too long for one exercise. */
+const CIRCUIT_WORK_SECONDS = 40;
+const CIRCUIT_CHANGE_SECONDS = 20;
+
+export const STATION_LIMITS = { min: 2, max: 20, name: 30 } as const;
 
 export const DEFAULT_SIGNALS: SignalSounds = {
   roundStart: ROUND_START_SOUND.id,
@@ -70,15 +120,24 @@ export const DEFAULT_SIGNALS: SignalSounds = {
 
 export const DEFAULT_TIMER_SETTINGS: TimerSettings = {
   prepSeconds: 10,
+  pattern: 'equal',
   rounds: 3,
   workSeconds: 180,
   breakSeconds: 60,
+  peakSeconds: 180,
+  stepSeconds: 60,
+  stations: [],
+  laps: 3,
+  lapBreakSeconds: 120,
+  partnerMode: 'off',
+  partnerRole: 'attack',
   intervalSeconds: 0,
   countdownSeconds: 3,
   calloutsEnabled: false,
   minGapSeconds: 5,
   maxGapSeconds: 10,
   soundIds: [],
+  partnerSoundIds: [],
   focusIds: [],
   fasterRounds: false,
   finalSprint: false,
@@ -93,13 +152,33 @@ export const timerSettingsSchema = schema<TimerSettings>((path) => {
   min(path.rounds, TIMER_LIMITS.rounds.min);
   max(path.rounds, TIMER_LIMITS.rounds.max);
   min(path.workSeconds, TIMER_LIMITS.workSeconds.min);
-  max(path.workSeconds, TIMER_LIMITS.workSeconds.max);
+  // The shortest round stays shorter than the longest one.
+  max(path.workSeconds, ({ valueOf }) =>
+    isLadder(valueOf(path.pattern))
+      ? valueOf(path.peakSeconds) - TIMER_LIMITS.stepSeconds.min
+      : TIMER_LIMITS.workSeconds.max,
+  );
+  min(path.peakSeconds, ({ valueOf }) =>
+    isLadder(valueOf(path.pattern))
+      ? valueOf(path.workSeconds) + TIMER_LIMITS.stepSeconds.min
+      : TIMER_LIMITS.workSeconds.min,
+  );
+  max(path.peakSeconds, TIMER_LIMITS.workSeconds.max);
+  min(path.stepSeconds, TIMER_LIMITS.stepSeconds.min);
+  max(path.stepSeconds, TIMER_LIMITS.stepSeconds.max);
+  validate(path.stepSeconds, ({ valueOf }) =>
+    roundsFit(valueOf(path)) ? undefined : { kind: 'tooManyRounds' },
+  );
+  min(path.laps, TIMER_LIMITS.laps.min);
+  max(path.laps, TIMER_LIMITS.laps.max);
+  min(path.lapBreakSeconds, TIMER_LIMITS.lapBreakSeconds.min);
+  max(path.lapBreakSeconds, TIMER_LIMITS.lapBreakSeconds.max);
   min(path.breakSeconds, TIMER_LIMITS.breakSeconds.min);
   max(path.breakSeconds, TIMER_LIMITS.breakSeconds.max);
   min(path.countdownSeconds, TIMER_LIMITS.countdownSeconds.min);
   max(path.countdownSeconds, TIMER_LIMITS.countdownSeconds.max);
   validate(path.intervalSeconds, ({ value, valueOf }) =>
-    intervalFits(value(), valueOf(path.workSeconds)) ? undefined : { kind: 'intervalFit' },
+    intervalFits(value(), roundLengths(valueOf(path))) ? undefined : { kind: 'intervalFit' },
   );
   // The gap bounds constrain each other, so the range can never be inverted.
   min(path.minGapSeconds, TIMER_LIMITS.gapSeconds.min);
@@ -108,21 +187,65 @@ export const timerSettingsSchema = schema<TimerSettings>((path) => {
   max(path.maxGapSeconds, TIMER_LIMITS.gapSeconds.max);
 });
 
-/** Whether a round of `workSeconds` splits into whole intervals of `intervalSeconds` (0 is off). */
-export function intervalFits(intervalSeconds: number, workSeconds: number): boolean {
+/** Whether the steps of a pyramid are large enough to end up with a sensible number of rounds. */
+export function roundsFit(settings: RoundSettings): boolean {
+  return !isLadder(settings.pattern) || roundCount(settings) <= TIMER_LIMITS.rounds.max;
+}
+
+/**
+ * Whether rounds of these lengths split into whole intervals of `intervalSeconds` (0 is off). The
+ * shortest of them may be a single interval.
+ */
+export function intervalFits(intervalSeconds: number, lengths: readonly number[]): boolean {
   return (
     intervalSeconds === 0 ||
     (intervalSeconds >= TIMER_LIMITS.intervalSeconds.min &&
-      intervalSeconds < workSeconds &&
-      Number.isInteger(workSeconds / intervalSeconds))
+      intervalSeconds < Math.max(...lengths) &&
+      lengths.every((seconds) => Number.isInteger(seconds / intervalSeconds)))
   );
 }
 
-/** Every interval length that splits a round of `workSeconds` into at least two equal parts. */
-export function intervalOptions(workSeconds: number): number[] {
+/**
+ * The settings with another round pattern, and lengths that make sense for it: switching three
+ * rounds of 3:00 to a pyramid gives 1:00, 2:00, 3:00, 2:00, 1:00.
+ */
+export function withPattern(
+  settings: TimerSettings,
+  pattern: RoundPattern,
+  defaultStations: readonly string[],
+): TimerSettings {
+  const next = { ...settings, pattern };
+  const { step, min: shortest } = TIMER_LIMITS.workSeconds;
+  if (settings.pattern === 'circuit' && pattern !== 'circuit') {
+    next.workSeconds = DEFAULT_TIMER_SETTINGS.workSeconds;
+    next.breakSeconds = DEFAULT_TIMER_SETTINGS.breakSeconds;
+  }
+  if (isLadder(pattern) && !isLadder(settings.pattern)) {
+    const third = Math.max(shortest, Math.round(next.workSeconds / 3 / step) * step);
+    next.workSeconds = third;
+    next.peakSeconds = Math.min(3 * third, TIMER_LIMITS.workSeconds.max);
+    next.stepSeconds = third;
+  } else if (!isLadder(pattern) && isLadder(settings.pattern)) {
+    next.workSeconds = settings.peakSeconds;
+  }
+  if (pattern === 'circuit' && settings.pattern !== 'circuit') {
+    next.workSeconds = CIRCUIT_WORK_SECONDS;
+    next.breakSeconds = CIRCUIT_CHANGE_SECONDS;
+    if (settings.stations.length < STATION_LIMITS.min) {
+      next.stations = [...defaultStations];
+    }
+  }
+  return intervalFits(next.intervalSeconds, roundLengths(next))
+    ? next
+    : { ...next, intervalSeconds: 0 };
+}
+
+/** Every interval length that splits rounds of these lengths into equal parts. */
+export function intervalOptions(lengths: readonly number[]): number[] {
   const options: number[] = [];
-  for (let seconds = TIMER_LIMITS.intervalSeconds.min; seconds <= workSeconds / 2; seconds++) {
-    if (intervalFits(seconds, workSeconds)) {
+  const longest = Math.max(...lengths);
+  for (let seconds = TIMER_LIMITS.intervalSeconds.min; seconds <= longest / 2; seconds++) {
+    if (intervalFits(seconds, lengths)) {
       options.push(seconds);
     }
   }
@@ -131,19 +254,19 @@ export function intervalOptions(workSeconds: number): number[] {
 
 /** Total workout length including preparation, in seconds. */
 export function workoutDuration(settings: TimerSettings): number {
-  return (
-    settings.prepSeconds +
-    settings.rounds * settings.workSeconds +
-    (settings.rounds - 1) * settings.breakSeconds
+  return roundLayouts(settings).reduce(
+    (total, round) => total + round.workSeconds + round.breakSeconds,
+    settings.prepSeconds,
   );
 }
 
 export function sameTimerSettings(a: TimerSettings, b: TimerSettings): boolean {
   return (
     a.prepSeconds === b.prepSeconds &&
-    a.rounds === b.rounds &&
-    a.workSeconds === b.workSeconds &&
-    a.breakSeconds === b.breakSeconds &&
+    sameRounds(a, b) &&
+    a.partnerMode === b.partnerMode &&
+    (a.partnerMode === 'off' ||
+      (a.partnerRole === b.partnerRole && sameIds(a.partnerSoundIds, b.partnerSoundIds))) &&
     a.intervalSeconds === b.intervalSeconds &&
     a.countdownSeconds === b.countdownSeconds &&
     a.calloutsEnabled === b.calloutsEnabled &&
@@ -159,6 +282,24 @@ export function sameTimerSettings(a: TimerSettings, b: TimerSettings): boolean {
   );
 }
 
+/** Only compares what matters for the pattern, as the rest can't be seen in the form. */
+function sameRounds(a: RoundSettings, b: RoundSettings): boolean {
+  const [first, second] = [roundLayouts(a), roundLayouts(b)];
+  return (
+    a.pattern === b.pattern &&
+    first.length === second.length &&
+    // A single round has no break, but the form still shows one.
+    a.breakSeconds === b.breakSeconds &&
+    first.every(
+      (round, index) =>
+        round.workSeconds === second[index].workSeconds &&
+        round.breakSeconds === second[index].breakSeconds &&
+        round.station?.name === second[index].station?.name &&
+        round.station?.lap === second[index].station?.lap,
+    )
+  );
+}
+
 function sameIds(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((id, index) => id === b[index]);
 }
@@ -167,7 +308,9 @@ function sameIds(a: readonly string[], b: readonly string[]): boolean {
 export function copyTimerSettings(settings: TimerSettings): TimerSettings {
   return {
     ...settings,
+    stations: [...settings.stations],
     soundIds: [...settings.soundIds],
+    partnerSoundIds: [...settings.partnerSoundIds],
     focusIds: [...settings.focusIds],
     signals: { ...settings.signals },
   };
@@ -186,7 +329,11 @@ export function playsCallouts(settings: TimerSettings): boolean {
 
 /** Every sound the settings refer to, including special choices such as `NO_SOUND`. */
 export function usedSoundIds(settings: TimerSettings): string[] {
-  return [...settings.soundIds, ...SIGNAL_EVENTS.map((event) => settings.signals[event])];
+  return [
+    ...settings.soundIds,
+    ...settings.partnerSoundIds,
+    ...SIGNAL_EVENTS.map((event) => settings.signals[event]),
+  ];
 }
 
 /** The settings without a sound that was deleted; its signals fall back to the default ones. */
@@ -203,6 +350,7 @@ export function withoutSound(settings: TimerSettings, soundId: string): TimerSet
   return {
     ...settings,
     soundIds: settings.soundIds.filter((id) => id !== soundId),
+    partnerSoundIds: settings.partnerSoundIds.filter((id) => id !== soundId),
     focusIds: settings.focusIds.filter((id) => id !== soundId),
     signals,
   };
@@ -258,6 +406,31 @@ export function parseTimerSettings(value: unknown): TimerSettings | undefined {
     return undefined;
   }
 
+  const choice = <T extends string>(
+    key: keyof TimerSettings,
+    options: readonly T[],
+    fallback: T,
+  ): T => options.find((option) => option === record[key]) ?? fallback;
+  const whole = (key: 'laps' | 'lapBreakSeconds' | 'stepSeconds' | 'peakSeconds', limit: Limit) =>
+    Math.round(number(key, limit) ?? DEFAULT_TIMER_SETTINGS[key]);
+  const stations = parseStations(record['stations']);
+  const layout: RoundSettings = {
+    pattern: choice('pattern', ROUND_PATTERNS, 'equal'),
+    rounds: Math.round(rounds),
+    workSeconds,
+    breakSeconds,
+    peakSeconds: whole('peakSeconds', TIMER_LIMITS.workSeconds),
+    stepSeconds: whole('stepSeconds', TIMER_LIMITS.stepSeconds),
+    stations,
+    laps: whole('laps', TIMER_LIMITS.laps),
+    lapBreakSeconds: whole('lapBreakSeconds', TIMER_LIMITS.lapBreakSeconds),
+  };
+  const isPossible =
+    layout.pattern === 'circuit'
+      ? stations.length >= STATION_LIMITS.min
+      : !isLadder(layout.pattern) || (layout.peakSeconds > workSeconds && roundsFit(layout));
+  const roundSettings: RoundSettings = isPossible ? layout : { ...layout, pattern: 'equal' };
+
   const rawInterval = record['intervalSeconds'];
   const intervalSeconds = typeof rawInterval === 'number' ? Math.round(rawInterval) : NaN;
   const countdownSeconds = number('countdownSeconds', TIMER_LIMITS.countdownSeconds);
@@ -271,10 +444,11 @@ export function parseTimerSettings(value: unknown): TimerSettings | undefined {
 
   return {
     prepSeconds,
-    rounds: Math.round(rounds),
-    workSeconds,
-    breakSeconds,
-    intervalSeconds: intervalFits(intervalSeconds, workSeconds)
+    ...roundSettings,
+    partnerMode: choice('partnerMode', PARTNER_MODES, 'off'),
+    partnerRole: choice('partnerRole', PARTNER_ROLES, 'attack'),
+    partnerSoundIds: parseCalloutIds(record['partnerSoundIds']),
+    intervalSeconds: intervalFits(intervalSeconds, roundLengths(roundSettings))
       ? intervalSeconds
       : LEGACY_SETTINGS.intervalSeconds,
     countdownSeconds:
@@ -292,6 +466,12 @@ export function parseTimerSettings(value: unknown): TimerSettings | undefined {
     announceHalfway: flag('announceHalfway'),
     signals: parseSignals(record['signals']),
   };
+}
+
+function parseStations(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.slice(0, STATION_LIMITS.max).map((name) => asText(name, STATION_LIMITS.name))
+    : [];
 }
 
 function parseCalloutIds(value: unknown): string[] {
