@@ -1,0 +1,74 @@
+import { Service, computed, effect, inject, signal } from '@angular/core';
+import { createId } from '../../../core/id/create-id';
+import { LocalStorage } from '../../../core/storage/local-storage';
+import { parseList } from '../../../core/storage/parse';
+import { LogEntry, parseLogEntry } from '../model/log-entry';
+
+const LOG_KEY = 'training-log.v1';
+
+/** Shorter ones are trying out a timer, not training. */
+const MIN_RECORDED_SECONDS = 30;
+
+/** Stores what was trained and when. Every change is saved right away. */
+@Service()
+export class TrainingLog {
+  private readonly storage = inject(LocalStorage);
+
+  private readonly _entries = signal(parseList(this.storage.read(LOG_KEY), parseLogEntry));
+  readonly entries = this._entries.asReadonly();
+
+  /** Detail labels used before, most recent first, to suggest them again. */
+  readonly detailLabels = computed(() => [
+    ...new Set(
+      this._entries().flatMap((entry) =>
+        entry.details.map((detail) => detail.label.trim()).filter((label) => label !== ''),
+      ),
+    ),
+  ]);
+
+  constructor() {
+    effect(() => this.storage.write(LOG_KEY, this._entries()));
+  }
+
+  find(id: string): LogEntry | undefined {
+    return this._entries().find((entry) => entry.id === id);
+  }
+
+  /** Adds a finished or stopped training, unless it was too short to count. */
+  record(
+    training: Pick<
+      LogEntry,
+      'startedAt' | 'source' | 'title' | 'seconds' | 'rounds' | 'plannedRounds'
+    >,
+  ): LogEntry | undefined {
+    if (training.seconds < MIN_RECORDED_SECONDS) {
+      return undefined;
+    }
+    return this.add({
+      ...training,
+      seconds: Math.round(training.seconds),
+      note: '',
+      details: [],
+    });
+  }
+
+  add(entry: Omit<LogEntry, 'id'>): LogEntry {
+    const added: LogEntry = { ...entry, id: createId() };
+    this._entries.update((entries) => [added, ...entries]);
+    return added;
+  }
+
+  update(id: string, changes: Partial<Omit<LogEntry, 'id'>>): void {
+    this._entries.update((entries) =>
+      entries.map((entry) => (entry.id === id ? { ...entry, ...changes } : entry)),
+    );
+  }
+
+  remove(id: string): void {
+    this._entries.update((entries) => entries.filter((entry) => entry.id !== id));
+  }
+
+  restore(entry: LogEntry): void {
+    this._entries.update((entries) => [entry, ...entries]);
+  }
+}

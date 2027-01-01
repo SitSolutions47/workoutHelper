@@ -1,0 +1,75 @@
+<app-page-header [heading]="t().log.heading">
+  <a class="icon-button" routerLink="/log/new" [attr.aria-label]="t().log.add">
+    <app-icon name="add" />
+  </a>
+</app-page-header>
+
+<main class="page">
+  @let current = week();
+  <section class="card week" aria-labelledby="week-heading">
+    <h2 id="week-heading" class="section-heading">{{ t().log.thisWeek }}</h2>
+    <ol class="days" role="list">
+      @for (day of current.days; track $index) {
+        <li
+          class="day"
+          [class.day--trained]="day.trained"
+          [class.day--today]="day.isToday"
+          [attr.aria-current]="day.isToday ? 'date' : null"
+        >
+          <span aria-hidden="true">{{ day.label }}</span>
+          <span class="visually-hidden">{{ day.text }}</span>
+        </li>
+      }
+    </ol>
+    @if (current.trainings > 0) {
+      <p class="totals">
+        <span class="total">{{ t().log.trainings(current.trainings) }}</span>
+        <span class="total">{{ current.duration }}</span>
+        @if (current.rounds > 0) {
+          <span class="total">{{ t().units.rounds(current.rounds) }}</span>
+        }
+      </p>
+    } @else {
+      <p class="hint">{{ t().log.noTraining }}</p>
+    }
+  </section>
+
+  @for (month of months(); track month.key) {
+    <section [attr.aria-labelledby]="'month-' + month.key">
+      <h2 class="section-heading month" [id]="'month-' + month.key">{{ month.name }}</h2>
+      <ul class="list" role="list">
+        @for (entry of month.entries; track entry.id) {
+          <li class="entry">
+            <a class="entry-main" [routerLink]="['/log', entry.id]">
+              <span class="entry-meta">{{ entry.when }}</span>
+              <span class="entry-title">{{ entry.title }}</span>
+              <span class="facts">
+                {{ entry.facts }}
+                @if (entry.effort) {
+                  <span class="effort" aria-hidden="true">
+                    @for (level of efforts; track level) {
+                      <span class="level" [class.level--on]="level <= entry.effort"></span>
+                    }
+                  </span>
+                  <span class="visually-hidden">{{ entry.effortText }}</span>
+                }
+              </span>
+              @if (entry.details.length > 0) {
+                <span class="entry-text">{{ entry.details.join(' · ') }}</span>
+              }
+              @if (entry.note) {
+                <span class="entry-text note">{{ entry.note }}</span>
+              }
+            </a>
+          </li>
+        }
+      </ul>
+    </section>
+  } @empty {
+    <p class="hint">{{ t().log.empty }}</p>
+    <a class="button button--secondary" routerLink="/log/new">
+      <app-icon name="add" />
+      {{ t().log.add }}
+    </a>
+  }
+</main>

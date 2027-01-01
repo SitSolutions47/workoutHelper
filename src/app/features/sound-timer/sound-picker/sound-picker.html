@@ -1,34 +1,56 @@
-@for (group of groups; track group.category) {
+@for (group of groups(); track group.category) {
   @let groupName = t().sounds.categories[group.category];
   <details class="group">
     <summary class="summary">
       <span class="summary-title">{{ groupName }}</span>
       <span class="summary-count">
-        {{ t().sounds.selectedCount(selectedCounts().get(group.category) ?? 0, group.sounds.length) }}
+        {{
+          t().sounds.selectedCount(selectedCounts().get(group.category) ?? 0, group.sounds.length)
+        }}
       </span>
       <app-icon class="summary-chevron" name="expand-more" />
     </summary>
 
     <fieldset class="options">
       <legend class="visually-hidden">{{ groupName }}</legend>
-      <div class="bulk-actions">
-        <button
-          type="button"
-          class="text-button"
-          [attr.aria-label]="t().sounds.selectAllLabel(groupName)"
-          (click)="selectAll(group)"
-        >
-          {{ t().sounds.selectAll }}
-        </button>
-        <button
-          type="button"
-          class="text-button"
-          [attr.aria-label]="t().sounds.selectNoneLabel(groupName)"
-          (click)="selectNone(group)"
-        >
-          {{ t().sounds.selectNone }}
-        </button>
-      </div>
+      @if (group.category === 'own') {
+        @if (group.sounds.length === 0) {
+          <p class="hint">{{ t().sounds.ownEmpty }}</p>
+        }
+        <div class="own-actions">
+          <button
+            type="button"
+            class="text-button"
+            [disabled]="library.isFull()"
+            (click)="ownSoundDialog.open()"
+          >
+            <app-icon name="add" />
+            {{ t().sounds.addOwn }}
+          </button>
+          @if (group.sounds.length > 0) {
+            <a class="text-button" routerLink="/sounds">{{ t().sounds.manageOwn }}</a>
+          }
+        </div>
+      } @else {
+        <div class="bulk-actions">
+          <button
+            type="button"
+            class="text-button"
+            [attr.aria-label]="t().sounds.selectAllLabel(groupName)"
+            (click)="selectAll(group)"
+          >
+            {{ t().sounds.selectAll }}
+          </button>
+          <button
+            type="button"
+            class="text-button"
+            [attr.aria-label]="t().sounds.selectNoneLabel(groupName)"
+            (click)="selectNone(group)"
+          >
+            {{ t().sounds.selectNone }}
+          </button>
+        </div>
+      }
 
       <div class="chips" [class.chips--numbers]="group.category === 'numbers'">
         @for (sound of group.sounds; track sound.id) {
@@ -43,7 +65,7 @@
             @if (sound.swatch) {
               <span class="swatch" [style.background-color]="sound.swatch"></span>
             }
-            <span>{{ sound.label[language()] }}</span>
+            <span>{{ library.label(sound) }}</span>
             <app-icon class="check" name="check" />
           </label>
         }
@@ -51,3 +73,5 @@
     </fieldset>
   </details>
 }
+
+<app-own-sound-dialog #ownSoundDialog (added)="select([$event.id])" />

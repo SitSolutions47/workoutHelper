@@ -8,6 +8,7 @@ import { AppUpdate } from '../../core/update/app-update';
 import { PageHeader } from '../../shared/page-header/page-header';
 import { Stepper } from '../../shared/stepper/stepper';
 import { Icon } from '../../shared/icon/icon';
+import { RouterLink } from '@angular/router';
 import {
   ROUND_START_SOUND,
   SOUNDS_BY_ID,
@@ -16,9 +17,9 @@ import {
 
 @Component({
   selector: 'app-settings',
-  imports: [Icon, PageHeader, Stepper],
+  imports: [Icon, PageHeader, RouterLink, Stepper],
   template: `
-    <app-page-header [heading]="t().settings.heading" backLink="/" />
+    <app-page-header [heading]="t().settings.heading" />
 
     <main class="page">
       <fieldset class="card options">
@@ -56,6 +57,15 @@ import {
           {{ t().settings.volumeTest }}
         </button>
       </section>
+
+      <a class="card link" routerLink="/sounds">
+        <app-icon name="sound-wave" />
+        <span class="link-text">
+          <span class="section-heading">{{ t().ownSounds.heading }}</span>
+          <span class="hint">{{ t().ownSounds.summary }}</span>
+        </span>
+        <app-icon name="chevron-right" />
+      </a>
 
       <fieldset class="card options">
         <legend class="section-heading">{{ t().settings.theme }}</legend>
@@ -139,6 +149,23 @@ import {
     }
     .hint {
       margin-top: 0.5rem;
+    }
+    .link {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      color: inherit;
+      text-decoration: none;
+
+      .hint {
+        margin-top: 0;
+      }
+    }
+    .link-text {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      min-width: 0;
     }
     .stack {
       display: flex;

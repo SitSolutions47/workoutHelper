@@ -1,33 +1,22 @@
-import {
-  Component,
-  ElementRef,
-  Injector,
-  afterNextRender,
-  computed,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, computed, inject, viewChild } from '@angular/core';
 import { I18n } from '../../../core/i18n/i18n';
 import { BackNavigation } from '../../../core/navigation/back-navigation';
+import { Toaster } from '../../../core/toast/toaster';
 import { Icon } from '../../../shared/icon/icon';
+import { NameDialog } from '../../../shared/name-dialog/name-dialog';
 import { PageHeader } from '../../../shared/page-header/page-header';
-import { DESCRIPTION_FIT, TITLE_FIT, fitFontSize } from '../../../shared/text-fit/fit-font-size';
+import { ShareDialog } from '../../share/share-dialog/share-dialog';
 import { FavoriteDialog, FavoriteDialogResult } from '../favorite-dialog/favorite-dialog';
-import { GroupDialog } from '../group-dialog/group-dialog';
-import { Favorite, FavoriteGroup, groupFavorites } from '../model/favorite';
+import { FAVORITE_LIMITS, Favorite, FavoriteGroup, groupFavorites } from '../model/favorite';
 import { TimerSettings } from '../model/timer-settings';
 import { summarizeSettings } from '../model/timer-summary';
-import { RemovedGroup, TimerPresets } from '../services/timer-presets';
-
-/** The last deletion, offered for undo until dismissed. */
-type Removal =
-  | { readonly kind: 'favorite'; readonly favorite: Favorite; readonly index: number }
-  | { readonly kind: 'group'; readonly removed: RemovedGroup };
+import { TimerPresets } from '../services/timer-presets';
+import { timerSegments } from '../workout-timeline/timeline-segments';
+import { WorkoutTimeline } from '../workout-timeline/workout-timeline';
 
 @Component({
   selector: 'app-timer-presets-page',
-  imports: [Icon, PageHeader, FavoriteDialog, GroupDialog],
+  imports: [Icon, PageHeader, FavoriteDialog, NameDialog, ShareDialog, WorkoutTimeline],
   templateUrl: './timer-presets-page.html',
   styleUrl: './timer-presets-page.scss',
 })
@@ -35,7 +24,7 @@ export class TimerPresetsPage {
   private readonly presets = inject(TimerPresets);
   private readonly i18n = inject(I18n);
   private readonly backNavigation = inject(BackNavigation);
-  private readonly injector = inject(Injector);
+  private readonly toaster = inject(Toaster);
 
   protected readonly t = this.i18n.t;
 
@@ -48,8 +37,7 @@ export class TimerPresetsPage {
       favorites: section.favorites.map((favorite) => ({
         favorite,
         summary: summarizeSettings(favorite.settings, this.t()),
-        titleSize: fitFontSize(favorite.name, TITLE_FIT),
-        descriptionSize: fitFontSize(favorite.description, DESCRIPTION_FIT),
+        segments: timerSegments(favorite.settings),
       })),
     }));
   });
@@ -65,22 +53,10 @@ export class TimerPresetsPage {
     })),
   );
 
-  protected readonly removal = signal<Removal | undefined>(undefined);
-  protected readonly removalMessage = computed(() => {
-    const removal = this.removal();
-    if (!removal) {
-      return '';
-    }
-    return removal.kind === 'favorite'
-      ? this.t().presets.deleted(removal.favorite.name)
-      : this.t().presets.groupDeleted(removal.removed.group.name);
-  });
-
-  private readonly undoButton = viewChild<ElementRef<HTMLButtonElement>>('undoButton');
-  private readonly favoritesHeading =
-    viewChild.required<ElementRef<HTMLElement>>('favoritesHeading');
   private readonly favoriteDialog = viewChild.required(FavoriteDialog);
-  private readonly groupDialog = viewChild.required(GroupDialog);
+  private readonly groupDialog = viewChild.required(NameDialog);
+  protected readonly limits = FAVORITE_LIMITS;
+  private readonly shareDialog = viewChild.required(ShareDialog);
 
   private editingFavoriteId: string | undefined;
   /** Undefined while the group dialog creates a new group. */
@@ -106,21 +82,28 @@ export class TimerPresetsPage {
     }
   }
 
+  protected share(favorite: Favorite): void {
+    const { name, description, settings } = favorite;
+    this.shareDialog().open({ kind: 'timer', name, description, settings });
+  }
+
   protected remove(favorite: Favorite): void {
     const index = this.presets.removeFavorite(favorite.id);
     if (index >= 0) {
-      this.offerUndo({ kind: 'favorite', favorite, index });
+      this.offerUndo(this.t().presets.deleted(favorite.name), () =>
+        this.presets.restoreFavorite(favorite, index),
+      );
     }
   }
 
   protected createGroup(): void {
     this.renamingGroupId = undefined;
-    this.groupDialog().open(this.t().presets.createGroupTitle);
+    this.openGroupDialog(this.t().presets.createGroupTitle);
   }
 
   protected renameGroup(group: FavoriteGroup): void {
     this.renamingGroupId = group.id;
-    this.groupDialog().open(this.t().presets.renameGroupTitle, group.name);
+    this.openGroupDialog(this.t().presets.renameGroupTitle, group.name);
   }
 
   protected saveGroup(name: string): void {
@@ -134,30 +117,22 @@ export class TimerPresetsPage {
   protected removeGroup(group: FavoriteGroup): void {
     const removed = this.presets.removeGroup(group.id);
     if (removed) {
-      this.offerUndo({ kind: 'group', removed });
+      this.offerUndo(this.t().presets.groupDeleted(group.name), () =>
+        this.presets.restoreGroup(removed),
+      );
     }
   }
 
-  protected undo(): void {
-    const removal = this.removal();
-    if (removal?.kind === 'favorite') {
-      this.presets.restoreFavorite(removal.favorite, removal.index);
-    } else if (removal?.kind === 'group') {
-      this.presets.restoreGroup(removal.removed);
-    }
-    this.dismissUndo();
+  private openGroupDialog(title: string, name?: string): void {
+    const { groupNameLabel, groupNameRequired } = this.t().presets;
+    this.groupDialog().open({ title, name, label: groupNameLabel, required: groupNameRequired });
   }
 
-  protected dismissUndo(): void {
-    this.removal.set(undefined);
-    afterNextRender(() => this.favoritesHeading().nativeElement.focus(), {
-      injector: this.injector,
+  private offerUndo(message: string, undo: () => void): void {
+    this.toaster.show({
+      message,
+      action: { label: this.t().common.undo, run: undo },
+      focusAction: true,
     });
-  }
-
-  private offerUndo(removal: Removal): void {
-    this.removal.set(removal);
-    // The focused delete button is gone; continue from the undo action.
-    afterNextRender(() => this.undoButton()?.nativeElement.focus(), { injector: this.injector });
   }
 }

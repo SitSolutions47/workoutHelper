@@ -7,17 +7,19 @@ import {
   inject,
   viewChild,
 } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { formatClock } from '../../../core/format/format-clock';
 import { I18n } from '../../../core/i18n/i18n';
 import { BackNavigation } from '../../../core/navigation/back-navigation';
+import { Toaster } from '../../../core/toast/toaster';
 import { Icon } from '../../../shared/icon/icon';
+import { SoundLibrary } from '../services/sound-library';
 import { TimerSession } from '../services/timer-session';
-import { SOUNDS_BY_ID } from '../sounds/sound-catalog';
 
-/** Full-screen workout view. Leaving the page ends the workout. */
+/** Full-screen view of a running timer or workout. Leaving the page ends the training. */
 @Component({
   selector: 'app-timer-run',
-  imports: [Icon],
+  imports: [Icon, RouterLink],
   templateUrl: './timer-run.html',
   styleUrl: './timer-run.scss',
   host: { '[class]': `'phase-' + phaseKind()` },
@@ -25,6 +27,9 @@ import { SOUNDS_BY_ID } from '../sounds/sound-catalog';
 export class TimerRun {
   private readonly i18n = inject(I18n);
   private readonly backNavigation = inject(BackNavigation);
+  private readonly library = inject(SoundLibrary);
+  private readonly router = inject(Router);
+  private readonly toaster = inject(Toaster);
   protected readonly session = inject(TimerSession);
   protected readonly t = this.i18n.t;
 
@@ -32,19 +37,31 @@ export class TimerRun {
   protected readonly phaseKind = computed(() =>
     this.status() === 'finished' ? 'done' : (this.session.phase()?.kind ?? 'prep'),
   );
+  protected readonly isWorkout = computed(() => this.session.program()?.kind === 'workout');
 
   protected readonly heading = computed(() => {
     const t = this.t().run;
+    const part = this.session.part();
     switch (this.phaseKind()) {
       case 'done':
         return t.finished;
       case 'work':
         return t.work;
       case 'rest':
-        return t.rest;
+        return part?.kind === 'break' ? part.title : t.rest;
       default:
         return t.prep;
     }
+  });
+
+  /** Title of the current timer of a workout; a break's title is already the heading. */
+  protected readonly partTitle = computed(() => {
+    const part = this.session.part();
+    if (this.status() === 'finished') {
+      const program = this.session.program();
+      return program?.kind === 'workout' ? program.workout.name : '';
+    }
+    return part?.kind === 'timer' ? part.title : '';
   });
 
   protected readonly detail = computed(() => {
@@ -52,17 +69,38 @@ export class TimerRun {
     const rounds = this.session.plan()?.rounds ?? 0;
     const phase = this.session.phase();
     if (this.status() === 'finished') {
-      return t.finishedDetail(rounds);
+      return this.isWorkout() ? t.workoutFinished : t.finishedDetail(rounds);
     }
-    if (!phase) {
+    if (!phase || rounds === 0) {
       return '';
+    }
+    const interval = this.session.interval();
+    const intervalText = interval ? t.intervalOf(interval.index, interval.count) : '';
+    // "Round 1 of 1" says nothing.
+    if (rounds === 1) {
+      return phase.kind === 'work' ? intervalText : '';
     }
     if (phase.kind !== 'work') {
       return t.nextRound(phase.kind === 'rest' ? phase.round + 1 : 1, rounds);
     }
-    const interval = this.session.interval();
-    const round = t.roundOf(phase.round, rounds);
-    return interval ? `${round} · ${t.intervalOf(interval.index, interval.count)}` : round;
+    return [t.roundOf(phase.round, rounds), intervalText].filter(Boolean).join(' · ');
+  });
+
+  /** The workout's parts as a strip, sized by their duration. */
+  protected readonly parts = computed(() => {
+    const current = this.session.partIndex();
+    const finished = this.status() === 'finished';
+    return this.session.parts().map((part, index) => ({
+      seconds: part.plan.duration,
+      state: finished || index < current ? 'done' : index === current ? 'current' : 'todo',
+    }));
+  });
+  protected readonly partPosition = computed(() =>
+    this.t().run.partOf(this.session.partIndex() + 1, this.session.parts().length),
+  );
+  protected readonly nextPart = computed(() => {
+    const next = this.session.nextPart();
+    return next ? this.t().run.nextPart(next.title) : this.t().run.lastPart;
   });
 
   /** Time to the next interval switch; not announced, like the clock. */
@@ -89,7 +127,7 @@ export class TimerRun {
       : [];
   });
 
-  protected readonly roundDots = computed(() => {
+  protected readonly roundMarks = computed(() => {
     const rounds = this.session.plan()?.rounds ?? 0;
     const phase = this.session.phase();
     const finished = this.status() === 'finished';
@@ -113,7 +151,7 @@ export class TimerRun {
       case 'paused':
         return this.t().run.paused;
       default:
-        return `${this.heading()}. ${this.detail()}`;
+        return [this.partTitle(), this.heading(), this.detail()].filter(Boolean).join('. ');
     }
   });
 
@@ -130,21 +168,38 @@ export class TimerRun {
 
   protected readonly callout = computed(() => {
     const cue = this.session.lastCallout();
-    const sound = cue && SOUNDS_BY_ID.get(cue.soundId);
-    return cue && sound
-      ? { at: cue.at, label: sound.label[this.i18n.language()], swatch: sound.swatch }
-      : undefined;
+    const sound = cue && this.library.find(cue.soundId);
+    if (!cue || !sound) {
+      return undefined;
+    }
+    const label = this.library.label(sound);
+    // Combinations are longer than single words and would otherwise wrap a lot.
+    return { at: cue.at, label, swatch: sound.swatch, isLong: label.length > 9 };
   });
 
   private readonly againButton = viewChild<ElementRef<HTMLButtonElement>>('againButton');
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.session.stop());
+    inject(DestroyRef).onDestroy(() => this.end());
     // Once finished, the pause button is gone; move focus to the next likely action.
     afterRenderEffect(() => this.againButton()?.nativeElement.focus());
   }
 
   protected leave(): void {
-    this.backNavigation.back('/timer');
+    this.backNavigation.back(this.isWorkout() ? '/workouts' : '/');
+  }
+
+  private end(): void {
+    const wasFinished = this.status() === 'finished';
+    this.session.stop();
+    const entry = this.session.logEntry();
+    // A finished training offered the note on this page already.
+    if (entry && !wasFinished) {
+      const { saved, savedAction } = this.t().run;
+      this.toaster.show({
+        message: saved,
+        action: { label: savedAction, run: () => void this.router.navigate(['/log', entry.id]) },
+      });
+    }
   }
 }

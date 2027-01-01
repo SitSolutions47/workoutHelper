@@ -1,24 +1,50 @@
 # Workout Helper
 
-A mobile-first collection of small training tools, built for boxing workouts. German is the default
+A mobile-first training app, built for boxing workouts. German is the default
 language, English is available at runtime; light and dark themes follow the device or an explicit
 choice.
 
 ## Tools
 
-### Kommando-Timer (callout timer)
+The bottom navigation leads to the four main areas: **Timer**, **Workouts**, **Training log** and
+**Settings**. The Active Listener is linked from the timer page.
 
-A round timer that calls out random commands while the round runs — numbers, colors, directions or
-signal tones — so you react instead of anticipating.
+### Timer
 
-- Rounds, round duration, break, and a preparation countdown
-- A random gap between callouts, drawn from a range you set (e.g. 5–10 s)
-- A bell at the start and end of every round
-- Pick the callout sounds: numbers 1–30, 8 colors, 6 directions, 14 signal tones
-- The last 10 started configurations are kept automatically; any configuration can be saved as a
-  named favorite
-- The screen stays awake during a workout, and the current configuration is restored on the next
-  visit
+A round timer with optional callouts: random commands while the round runs — numbers, punches,
+combinations, colors, signal tones — so you react instead of anticipating.
+
+- Rounds, round duration, break, a preparation countdown, intervals within a round, and a countdown
+  at the end of each phase
+- Callouts are off by default; once turned on, pick any of about 200 sounds and the random gap
+  between them (e.g. 5–10 s)
+- The last used timer starts with one tap; any configuration can be saved as a named favorite, and
+  favorites can be grouped
+- The screen stays awake while a timer runs
+
+### Workouts
+
+A complete training made of several timers and breaks that run one after another. Each part has a
+title, a note shown while it runs, and an announcement ("Technique", "3 minute break", an own
+sound, or the title read by the device's voice).
+
+### Training log
+
+Every timer or workout that ran for at least 30 seconds is logged automatically, with the time
+actually trained and the rounds done. Notes, effort and own details (e.g. weight) can be added, and
+other trainings can be entered by hand. Active Listener sessions aren't logged.
+
+### Own sounds
+
+Record a sound or pick an audio file (up to 15 seconds) and use it as a callout, signal or
+announcement. The audio is kept in IndexedDB on the device.
+
+### Sharing
+
+Timers and workouts go to another device as a QR code scanned in the app (works offline), as a file
+through the system's share menu (Bluetooth, Quick Share, AirDrop …), or as a link. Files include the
+own sounds that are used; QR codes and links don't. Nothing is uploaded: the link carries the data
+in its fragment.
 
 ### Active Listener (voice control)
 
@@ -67,29 +93,33 @@ screen wake lock stays off there.
 ```
 src/app/
   core/          i18n, theme, storage, audio playback, speech recognition, wake lock, navigation
-  shared/        icon, page header, touch stepper (a Signal Forms control)
+  shared/        controls and dialogs used by several features, page header, bottom navigation
   features/
-    home/        tool list
-    settings/    language and theme
-    sound-timer/ the callout timer
-      model/       settings, validation schema, and the pure timer-plan builder
-      services/    running session (clock + cues), presets (draft/history/favorites)
+    home/        start page for single timers
+    settings/    language, volume, theme, updates
+    sound-timer/ timers and workouts
+      model/       settings, workouts, validation, and the pure timer-plan builder
+      services/    running session (clock + cues), stored timers and workouts, sound library
       timer-*/     setup, run and presets screens
+      workout*/, step-editor/  workout list and editor
+      own-sound*/  recording and managing own sounds
       sounds/      the sound catalog
+    training-log/ the log and its entries
+    share/       QR codes, files and links for timers and workouts
     active-listener/ the voice-controlled timer and stopwatch
       model/       pure parsers: spoken durations and voice commands (German + English)
       services/    the clock (countdown, break, stopwatch with rounds)
-tools/sounds/    scripts that generate public/sounds via ComfyUI (see its README)
+tools/sounds/    scripts that generate public/sounds (see its README)
 ```
 
-The whole workout — every phase and every randomized callout — is laid out upfront by
+A whole timer — every phase and every randomized callout — is laid out upfront by
 `buildTimerPlan()`, a pure function. The session then just plays cues as their time comes, which
 keeps the timing logic testable and makes pause, resume and skip trivial.
 
 ## Sounds
 
-`public/sounds/` holds 104 generated mp3 files (~341 kB): spoken callouts per language, plus signal
-tones and the round bells. If a file is missing, the app falls back to the Web Speech API for words
+`public/sounds/` holds 380 generated mp3 files (~1.5 MB): spoken callouts and announcements per
+language, plus signal tones and the round bells. If a file is missing, the app falls back to the Web Speech API for words
 and synthesized tones for signals, so it still runs. See `tools/sounds/README.md` for the file
 layout and how to regenerate them with a different voice.
 
@@ -101,6 +131,9 @@ the settings can go up to 200% without harsh clipping (see `core/audio/`).
 - A service worker stores the app and its sounds on the device, so it starts instantly and works
   offline. Updates are downloaded in the background and used on the next start; the button in the
   settings loads them right away. `npm start` doesn't use the service worker.
+- Android colors the system navigation bar of an installed app after the web app manifest, not after
+  the page. The theme setting therefore switches between three manifests in `public/`; an installed
+  app picks up the change with Chrome's periodic manifest check, not immediately.
 - Android browsers offer to install the app themselves. iOS has no install prompt, so the home page
   shows iPhone and iPad users how to add it to the home screen, until it's installed or dismissed.
 - Audio is unlocked by the tap on **Start**; browsers block sound that no gesture initiated.

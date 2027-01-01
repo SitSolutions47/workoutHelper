@@ -1,22 +1,25 @@
 # Sound generation
 
-Everything in `public/sounds/` was generated with these scripts through a local
-[ComfyUI](https://github.com/comfyanonymous/ComfyUI) instance. Re-run them when you want a
-different voice, another language, or new signal sounds.
+Everything in `public/sounds/` was generated with these scripts. Numbers, colors and directions
+came from a local [ComfyUI](https://github.com/comfyanonymous/ComfyUI) instance, all other spoken
+words from offline [Piper](https://github.com/rhasspy/piper) voices. Re-run the scripts when you
+want a different voice, another language, or new sounds.
 
 ## Layout the app expects
 
-The file names are derived from `src/app/features/sound-timer/sounds/sound-catalog.ts` — a sound is
-looked up by its id, so renaming a file means renaming it there too.
+The file names are derived from `src/app/features/sound-timer/sounds/sound-catalog.ts` and the
+`spoken-words.json` next to it — a sound is looked up by its id, so renaming a file means renaming
+it there too. Sounds the user records in the app are stored on their device, not here.
 
 ```
 public/sounds/
   de/numbers/1.mp3 … 30.mp3     spoken callouts, one recording per language
   de/colors/red.mp3 …           red blue green yellow orange purple black white
   de/directions/left.mp3 …      left right up down forward back
-  en/…                          same three folders in English
-  signals/beep.mp3 …            beep beep-high beep-low double-beep whistle clap
-                                air-horn buzzer siren alarm gong chime cowbell wood-block
+  de/<category>/<word>.mp3      the words in spoken-words.json: combos punches defense footwork
+                                commands exercises sections breaks
+  en/…                          the same folders in English
+  signals/beep.mp3 …            beep whistle buzzer gong …, see SOUNDS in synth_signals.py
   bells/round-start.mp3         rings at the start of every round
   bells/round-end.mp3           rings when a round is over
 ```
@@ -24,7 +27,21 @@ public/sounds/
 If a file is missing the app does not break: it speaks the word with the Web Speech API and
 synthesizes the signal tones with the Web Audio API instead (see `core/audio/`).
 
-## Prerequisites
+## Adding spoken words
+
+Add the word with its German and English label to `spoken-words.json`, then:
+
+```bash
+pip install "sherpa-onnx<2" numpy     # 2.x can't run these voices
+python generate_speech_piper.py --voices <voices folder> --out takes --only commands.new-word
+python process_audio.py --jobs takes/jobs.json --rate 24000 --bitrate 32k
+```
+
+The voices are downloaded once, see the comment in `generate_speech_piper.py`; everything else runs
+offline. After generating many words, `pick_takes.py` checks them with speech recognition and
+records the ones it mishears again.
+
+## Prerequisites for the ComfyUI scripts
 
 - ComfyUI running on `http://127.0.0.1:8188`
 - `ffmpeg` and `ffprobe` on `PATH`
@@ -40,10 +57,10 @@ synthesizes the signal tones with the Web Audio API instead (see `core/audio/`).
 > failing. The local install was patched to decode via ffmpeg — see `_load_tts_audio` in
 > `ailab_edgeTTS.py`. After a node update, re-apply it or install a matching `torchcodec`.
 
-## Regenerating
+## Regenerating with ComfyUI
 
 ```bash
-# 1. All 88 spoken callouts (German + English) -> ComfyUI's output folder
+# 1. Numbers, colors and directions (German + English) -> ComfyUI's output folder
 python generate_speech.py --speed 1.1
 #    other voices: --de-voice "[German] de-DE Killian" --en-voice "[English] en-US Christopher"
 #    listen first:  python generate_speech.py --samples
@@ -67,7 +84,9 @@ need to match exactly. Speech lands around 2–4 kB per word.
 
 ## What is currently shipped
 
-- **Voices:** German `de-DE-ConradNeural`, English `en-US-GuyNeural`, both at 1.1× speed.
+- **Voices:** numbers, colors and directions are German `de-DE-ConradNeural` and English
+  `en-US-GuyNeural`, both at 1.1× speed; all other words are the Piper voices
+  `de_DE-thorsten-high` and `en_US-bryce-medium`.
 - **Signals:** synthesized, except `signals/beep`, `bells/round-start` and `bells/round-end`, which
   are Stable Audio takes (seeds 22, 22 and 11).
-- **Total:** 104 files, ~341 kB.
+- **Total:** 380 files, ~1.5 MB.

@@ -1,6 +1,8 @@
 :host {
   --phase-bg: var(--phase-prep-bg);
   --phase-fg: var(--phase-prep-fg);
+  // Parts of a strip that are still to come.
+  --phase-faint: color-mix(in srgb, var(--phase-fg) 28%, transparent);
 
   display: block;
   min-height: 100dvh;
@@ -25,26 +27,65 @@
 }
 
 .layout {
-  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.75rem;
   max-width: 40rem;
   min-height: 100dvh;
   margin: 0 auto;
-  padding: calc(1.5rem + env(safe-area-inset-top, 0px)) 1.25rem
-    calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  padding: calc(1rem + env(safe-area-inset-top, 0px)) 1.25rem
+    calc(1.25rem + env(safe-area-inset-bottom, 0px));
 }
 
-.phase {
-  text-align: center;
+.parts,
+.rounds {
+  display: flex;
+  gap: 3px;
+  width: 100%;
+}
+
+.part,
+.round {
+  min-width: 2px;
+  height: 0.5rem;
+  border-radius: 2px;
+  background: var(--phase-faint);
+  transition: background-color 300ms ease;
+}
+
+.round {
+  flex: 1;
+}
+
+.part {
+  flex-basis: 0;
+}
+
+.part--done,
+.round--done {
+  background: color-mix(in srgb, var(--phase-fg) 62%, transparent);
+}
+
+.part--current,
+.round--current {
+  background: var(--phase-fg);
+}
+
+.part-title {
+  margin-top: 0.875rem;
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 650;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
 }
 
 .phase-title {
-  font-size: 2rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-family: var(--font-display);
+  font-size: 3.25rem;
+  font-weight: 850;
+  line-height: 1;
+  overflow-wrap: anywhere;
 }
 
 .phase-detail {
@@ -56,41 +97,19 @@
 .clock-area {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 0.75rem;
+  gap: 0.5rem;
 }
 
-.round-dots {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.375rem;
-}
-
-.round-dot {
-  width: 0.625rem;
-  height: 0.625rem;
-  border: 2px solid var(--phase-fg);
-  border-radius: 50%;
-  transition:
-    background-color 300ms ease,
-    transform 300ms ease;
-}
-
-.round-dot--done {
-  background: var(--phase-fg);
-}
-
-.round-dot--current {
-  background: var(--phase-fg);
-  transform: scale(1.4);
-}
-
+// As large as the width allows: a character is about 0.42em wide in the condensed font.
 .clock {
-  font-size: clamp(5rem, 28vw, 9rem);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
+  --fit: calc((min(100vw, 40rem) - 2.5rem) / var(--characters) / 0.42);
+
+  font-family: var(--font-display);
+  font-size: min(var(--fit), 46dvh, 20rem);
+  font-weight: 850;
+  line-height: 0.86;
+  text-align: center;
+  white-space: nowrap;
 }
 
 .clock-value {
@@ -103,17 +122,17 @@
 
 @keyframes countdown-pulse {
   from {
-    transform: scale(1.18);
+    transform: scale(1.1);
   }
 }
 
 .progress {
   position: relative;
   width: 100%;
-  height: 0.625rem;
+  height: 0.875rem;
   overflow: hidden;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--phase-fg) 25%, transparent);
+  border-radius: 0.25rem;
+  background: var(--phase-faint);
 }
 
 .progress-fill {
@@ -132,14 +151,17 @@
   background: var(--phase-bg);
 }
 
-.next-switch {
-  min-height: 1.45em;
-  font-weight: 700;
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1rem;
   font-variant-numeric: tabular-nums;
 }
 
-.total {
-  font-variant-numeric: tabular-nums;
+.next {
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .switch-flash {
@@ -158,26 +180,48 @@
   }
 }
 
+.middle {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 5rem;
+}
+
+.note {
+  padding: 0.5rem 0 0.5rem 0.875rem;
+  border-left: 4px solid var(--phase-fg);
+  font-size: 1.125rem;
+  line-height: 1.35;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 .callout {
   display: flex;
   flex: 1;
   align-items: center;
   justify-content: center;
-  min-height: 6rem;
 }
 
 .callout-label {
   display: inline-flex;
   align-items: center;
   gap: 0.75rem;
-  font-size: clamp(3rem, 16vw, 5rem);
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-size: clamp(4rem, 24vw, 8rem);
+  font-weight: 850;
+  line-height: 0.95;
+  text-align: center;
   animation: pop 250ms ease-out;
 }
 
+.callout-label--long {
+  font-size: clamp(2.5rem, 13vw, 4.5rem);
+}
+
 .callout-swatch {
-  width: 0.8em;
-  height: 0.8em;
+  width: 0.7em;
+  height: 0.7em;
   border: 3px solid var(--phase-fg);
   border-radius: 50%;
 }
@@ -192,7 +236,7 @@
 .controls {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.625rem;
 }
 
 .loading {
@@ -202,10 +246,11 @@
 
 .secondary-controls {
   display: flex;
-  gap: 0.75rem;
+  flex-wrap: wrap;
+  gap: 0.625rem;
 
   .run-button {
-    flex: 1;
+    flex: 1 1 auto;
   }
 }
 
@@ -213,15 +258,17 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
+  gap: 0.375rem;
   min-height: 3.5rem;
-  padding: 0 1.25rem;
+  padding: 0.25rem 0.625rem;
   border: 2px solid var(--phase-fg);
-  border-radius: 999px;
+  border-radius: 0.875rem;
   background: transparent;
   color: var(--phase-fg);
-  font-size: 1.125rem;
   font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  text-decoration: none;
 
   &:focus-visible {
     outline-color: var(--phase-fg);
@@ -229,58 +276,137 @@
 }
 
 .run-button--primary {
-  min-height: 4.5rem;
   background: var(--phase-fg);
   color: var(--phase-bg);
-  font-size: 1.375rem;
+  font-size: 1.25rem;
+
+  .controls > & {
+    min-height: 5rem;
+    font-size: 1.5rem;
+
+    app-icon {
+      width: 2rem;
+      height: 2rem;
+    }
+  }
 }
 
-// Phones in landscape: clock on the left, callout and controls on the right, without scrolling.
-@media (orientation: landscape) and (max-height: 31rem) {
+// Small phones: everything has to stay reachable without scrolling.
+@media (orientation: portrait) and (max-height: 42rem) {
   .layout {
-    display: grid;
-    grid-template-rows: auto auto 1fr;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.5rem 1.5rem;
-    max-width: 60rem;
+    gap: 0.5rem;
     padding-top: calc(0.75rem + env(safe-area-inset-top, 0px));
-    padding-right: max(1.25rem, env(safe-area-inset-right, 0px));
     padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
-    padding-left: max(1.25rem, env(safe-area-inset-left, 0px));
   }
 
-  .phase,
-  .round-dots,
-  .clock-area {
-    grid-column: 1;
+  .part-title {
+    margin-top: 0.5rem;
+    font-size: 1.375rem;
   }
 
   .phase-title {
-    font-size: 1.25rem;
+    font-size: 2.25rem;
+  }
+
+  .phase-detail {
+    font-size: 1rem;
+  }
+
+  .middle {
+    min-height: 3.5rem;
+  }
+
+  .layout:has(.note) .clock {
+    font-size: min(var(--fit), 23dvh);
+  }
+
+  .note {
+    padding-block: 0.125rem;
+    font-size: 1rem;
+  }
+
+  .run-button {
+    min-height: 3rem;
+  }
+
+  // Leaves room for two buttons beside each other.
+  .secondary-controls app-icon {
+    display: none;
+  }
+
+  .controls > .run-button--primary {
+    min-height: 3.75rem;
+  }
+}
+
+// Phones in landscape: clock on the left, everything else on the right, without scrolling.
+@media (orientation: landscape) and (max-height: 31rem) {
+  .layout {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 0.5rem 1.5rem;
+    max-width: 64rem;
+    padding: calc(0.75rem + env(safe-area-inset-top, 0px))
+      max(1.25rem, env(safe-area-inset-right, 0px)) calc(0.75rem + env(safe-area-inset-bottom, 0px))
+      max(1.25rem, env(safe-area-inset-left, 0px));
   }
 
   .clock-area {
+    grid-row: 1 / 4;
+    grid-column: 1;
     justify-content: center;
-    gap: 0.375rem;
   }
 
   .clock {
-    font-size: min(18vw, 38vh);
+    --fit: calc((min(100vw, 64rem) - 6rem) * 0.53 / var(--characters) / 0.42);
+
+    font-size: min(var(--fit), 62dvh);
   }
 
-  .callout {
-    grid-row: 1 / 3;
+  .phase {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .part-title {
+    margin-top: 0.5rem;
+    font-size: 1.25rem;
+  }
+
+  .phase-title {
+    font-size: 2rem;
+  }
+
+  .phase-detail {
+    font-size: 1rem;
+  }
+
+  .middle {
+    grid-row: 2;
     grid-column: 2;
     min-height: 0;
+    overflow: hidden;
+  }
+
+  .note {
+    font-size: 1rem;
   }
 
   .callout-label {
-    font-size: min(9vw, 18vh);
+    font-size: min(12vw, 22dvh);
+  }
+
+  .callout-label--long {
+    font-size: min(6vw, 14dvh);
   }
 
   .controls {
     grid-row: 3;
     grid-column: 2;
-    justify-content: flex-end;
+  }
+
+  .controls > .run-button--primary {
+    min-height: 3.5rem;
   }
 }

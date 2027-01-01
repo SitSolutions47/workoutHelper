@@ -5,7 +5,7 @@
     <title>Workout Helper</title>
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#f4f3f1" />
+    <meta name="theme-color" content="#eef0f3" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Workout" />
@@ -27,6 +27,11 @@
             (theme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
           root.lang = language === 'en' ? 'en' : 'de';
           root.dataset.theme = dark ? 'dark' : 'light';
+          if (theme === 'light' || theme === 'dark') {
+            document
+              .querySelector('link[rel="manifest"]')
+              .setAttribute('href', 'manifest-' + theme + '.webmanifest');
+          }
           root.dataset.accent = /^[a-z]+$/.test(accent) ? accent : 'red';
         } catch (e) {}
       })();

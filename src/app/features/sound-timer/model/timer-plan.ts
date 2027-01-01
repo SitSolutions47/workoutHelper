@@ -1,5 +1,5 @@
 import { NO_SOUND, countdownSoundId } from '../sounds/sound-catalog';
-import { TimerSettings } from './timer-settings';
+import { DEFAULT_SIGNALS, TimerSettings, playsCallouts } from './timer-settings';
 
 export type PhaseKind = 'prep' | 'work' | 'rest';
 
@@ -12,7 +12,8 @@ export interface TimerPhase {
   readonly end: number;
 }
 
-export type CueKind = 'round-start' | 'interval' | 'countdown' | 'callout' | 'round-end' | 'finish';
+export type CueKind =
+  'announcement' | 'round-start' | 'interval' | 'countdown' | 'callout' | 'round-end' | 'finish';
 
 export interface TimerCue {
   readonly kind: CueKind;
@@ -93,7 +94,7 @@ export function buildTimerPlan(
     }
     countdown(work, switches);
 
-    if (settings.calloutsEnabled && settings.soundIds.length > 0) {
+    if (playsCallouts(settings)) {
       const gap = () =>
         settings.minGapSeconds + random() * (settings.maxGapSeconds - settings.minGapSeconds);
       const last = work.end - settings.countdownSeconds - CALLOUT_MARGIN_SECONDS;
@@ -133,6 +134,22 @@ export function buildTimerPlan(
     intervalSeconds: settings.intervalSeconds,
     countdownSeconds: settings.countdownSeconds,
     phases,
+    cues,
+  };
+}
+
+/** A plan that only rests, for a break between the timers of a workout. */
+export function buildBreakPlan(seconds: number, countdownSeconds: number): TimerPlan {
+  const cues: TimerCue[] = [];
+  for (let secondsLeft = Math.min(countdownSeconds, seconds - 1); secondsLeft >= 1; secondsLeft--) {
+    cues.push({ kind: 'countdown', at: seconds - secondsLeft, soundId: DEFAULT_SIGNALS.countdown });
+  }
+  return {
+    rounds: 0,
+    duration: seconds,
+    intervalSeconds: 0,
+    countdownSeconds,
+    phases: [{ kind: 'rest', round: 0, start: 0, end: seconds }],
     cues,
   };
 }

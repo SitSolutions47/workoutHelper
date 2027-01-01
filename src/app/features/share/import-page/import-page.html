@@ -1,0 +1,77 @@
+<app-page-header [heading]="t().import.heading" backLink="/" />
+
+<main class="page">
+  @if (preview(); as item) {
+    <section class="card found" aria-labelledby="found-heading">
+      <h2 #result id="found-heading" class="entry-title" tabindex="-1">
+        <span class="kind">{{ item.kind }}</span>
+        {{ item.name }}
+      </h2>
+      <p class="entry-meta">{{ item.summary }}</p>
+      @if (item.sounds) {
+        <p class="entry-meta">{{ item.sounds }}</p>
+      }
+      <app-workout-timeline [segments]="item.segments" [legend]="true" />
+      <div class="button-row">
+        <button type="button" class="button button--secondary" (click)="reset()">
+          {{ t().import.other }}
+        </button>
+        <button
+          type="button"
+          class="button button--primary"
+          [disabled]="isAdding()"
+          (click)="add()"
+        >
+          <app-icon name="add" />
+          {{ t().import.add }}
+        </button>
+      </div>
+    </section>
+  } @else {
+    <p>{{ t().import.intro }}</p>
+
+    @if (error(); as key) {
+      <p class="error-text" role="alert">{{ t().import[key] }}</p>
+    }
+
+    @if (isScanning()) {
+      <section class="card scanner" [attr.aria-label]="t().import.scan">
+        <video #video muted playsinline></video>
+        <p role="status">{{ t().import.scanning }}</p>
+        <button type="button" class="button button--secondary" (click)="stopScan()">
+          {{ t().import.stopScan }}
+        </button>
+      </section>
+    } @else {
+      <button type="button" class="button button--primary scan" (click)="startScan()">
+        <app-icon name="qr-scan" />
+        {{ t().import.scan }}
+      </button>
+    }
+
+    <section class="card option">
+      <button type="button" class="button button--secondary" (click)="fileInput.click()">
+        <app-icon name="folder-open" />
+        {{ t().import.chooseFile }}
+      </button>
+      <p class="hint">{{ t().import.chooseHint }}</p>
+      <!-- Opened by the button above; hidden controls can't be reached themselves. -->
+      <input #fileInput type="file" accept=".txt,text/plain" hidden (change)="openFile($event)" />
+    </section>
+
+    <form class="card option" (submit)="$event.preventDefault(); openLink(linkInput.value)">
+      <label class="field">
+        <span>{{ t().import.linkLabel }}</span>
+        <input
+          #linkInput
+          class="text-input"
+          type="url"
+          autocomplete="off"
+          enterkeyhint="go"
+          placeholder="https://"
+        />
+      </label>
+      <button type="submit" class="button button--secondary">{{ t().import.linkButton }}</button>
+    </form>
+  }
+</main>

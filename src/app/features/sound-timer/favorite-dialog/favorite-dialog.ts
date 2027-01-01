@@ -157,10 +157,10 @@ export class FavoriteDialog {
   );
 
   protected readonly nameCount = computed(() =>
-    this.t().presets.characterCount(this.model().name.length, FAVORITE_LIMITS.name),
+    this.t().common.characterCount(this.model().name.length, FAVORITE_LIMITS.name),
   );
   protected readonly descriptionCount = computed(() =>
-    this.t().presets.characterCount(this.model().description.length, FAVORITE_LIMITS.description),
+    this.t().common.characterCount(this.model().description.length, FAVORITE_LIMITS.description),
   );
   protected readonly showNameError = computed(
     () => this.favoriteForm.name().touched() && this.favoriteForm.name().invalid(),

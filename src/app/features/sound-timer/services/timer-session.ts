@@ -2,9 +2,14 @@ import { Service, computed, inject, signal } from '@angular/core';
 import { SoundPlayer } from '../../../core/audio/sound-player';
 import { I18n } from '../../../core/i18n/i18n';
 import { ScreenWakeLock } from '../../../core/wake-lock/screen-wake-lock';
-import { TimerCue, TimerPlan, buildTimerPlan, intervalAt, phaseAt } from '../model/timer-plan';
-import { TimerSettings } from '../model/timer-settings';
-import { SOUNDS_BY_ID, toPlayableSound } from '../sounds/sound-catalog';
+import { LogEntry } from '../../training-log/model/log-entry';
+import { TrainingLog } from '../../training-log/services/training-log';
+import { SessionPart, SessionProgram, buildSessionParts } from '../model/session-program';
+import { TimerCue, intervalAt, phaseAt } from '../model/timer-plan';
+import { settingsTitle } from '../model/timer-summary';
+import { SPOKEN_TITLE } from '../sounds/sound-catalog';
+import { SoundLibrary } from './sound-library';
+import { StepTitles } from './step-titles';
 
 const TICK_MS = 50;
 /** Cues overdue by more than this (e.g. after the browser throttled the page) are skipped. */
@@ -12,24 +17,41 @@ const LATE_TOLERANCE_SECONDS = 1.5;
 
 export type SessionStatus = 'idle' | 'loading' | 'running' | 'paused' | 'finished';
 
-/** Runs a workout: tracks elapsed time against a {@link TimerPlan} and plays its cues. */
+/**
+ * Runs a timer or a whole workout: tracks the elapsed time of the current part against its plan,
+ * plays the cues, moves on to the next part, and records the training in the log at the end.
+ */
 @Service()
 export class TimerSession {
   private readonly player = inject(SoundPlayer);
+  private readonly library = inject(SoundLibrary);
+  private readonly stepTitles = inject(StepTitles);
   private readonly wakeLock = inject(ScreenWakeLock);
+  private readonly log = inject(TrainingLog);
   private readonly i18n = inject(I18n);
 
   private readonly _status = signal<SessionStatus>('idle');
-  private readonly _plan = signal<TimerPlan | undefined>(undefined);
+  private readonly _program = signal<SessionProgram | undefined>(undefined);
+  private readonly _parts = signal<readonly SessionPart[]>([]);
+  private readonly _partIndex = signal(0);
+  /** Seconds since the current part began. */
   private readonly _elapsed = signal(0);
   private readonly _lastCallout = signal<TimerCue | undefined>(undefined);
+  private readonly _logEntry = signal<LogEntry | undefined>(undefined);
 
   readonly status = this._status.asReadonly();
-  readonly plan = this._plan.asReadonly();
+  readonly program = this._program.asReadonly();
+  readonly parts = this._parts.asReadonly();
+  readonly partIndex = this._partIndex.asReadonly();
+  readonly part = computed<SessionPart | undefined>(() => this._parts()[this._partIndex()]);
+  readonly nextPart = computed<SessionPart | undefined>(() => this._parts()[this._partIndex() + 1]);
+  readonly plan = computed(() => this.part()?.plan);
   /** The most recent callout of the current round, for on-screen display. */
   readonly lastCallout = this._lastCallout.asReadonly();
+  /** The entry this training got in the log, once it's over; undefined when it was too short. */
+  readonly logEntry = this._logEntry.asReadonly();
   readonly phase = computed(() => {
-    const plan = this._plan();
+    const plan = this.plan();
     return plan && phaseAt(plan, this._elapsed());
   });
   readonly phaseRemaining = computed(() => {
@@ -41,16 +63,21 @@ export class TimerSession {
     const phase = this.phase();
     return phase ? (this._elapsed() - phase.start) / (phase.end - phase.start) : 1;
   });
-  readonly totalRemaining = computed(() => (this._plan()?.duration ?? 0) - this._elapsed());
+  readonly totalRemaining = computed(
+    () =>
+      this._parts()
+        .slice(this._partIndex())
+        .reduce((total, part) => total + part.plan.duration, 0) - this._elapsed(),
+  );
   /** Position within the round's intervals, while a round with intervals is running. */
   readonly interval = computed(() => {
-    const plan = this._plan();
+    const plan = this.plan();
     const phase = this.phase();
     return plan && phase ? intervalAt(plan, phase, this._elapsed()) : undefined;
   });
   /** Whole seconds left while the end of the current phase is being counted down. */
   readonly countdown = computed(() => {
-    const countdownSeconds = this._plan()?.countdownSeconds ?? 0;
+    const countdownSeconds = this.plan()?.countdownSeconds ?? 0;
     // Rounded up like the clock, so the value changes exactly when a countdown cue plays.
     const secondsLeft = Math.ceil(this.phaseRemaining() - 0.001);
     return this.phase() && secondsLeft >= 1 && secondsLeft <= countdownSeconds
@@ -58,7 +85,6 @@ export class TimerSession {
       : undefined;
   });
 
-  private settings: TimerSettings | undefined;
   private elapsedBeforeResume = 0;
   private resumedAt = 0;
   private nextCueIndex = 0;
@@ -66,28 +92,37 @@ export class TimerSession {
   /** Incremented on stop, so a start still waiting for sounds to load is abandoned. */
   private runId = 0;
 
+  // What the log records.
+  private startedAt = 0;
+  private trainedBeforeResume = 0;
+  private trainingResumedAt = 0;
+  private roundsDone = 0;
+
   /**
-   * Starts a new workout. Call this directly from a tap handler: mobile browsers only allow audio
+   * Starts a new training. Call this directly from a tap handler: mobile browsers only allow audio
    * that was unlocked by a user gesture.
    */
-  async start(settings: TimerSettings): Promise<void> {
+  async start(program: SessionProgram): Promise<void> {
     this.stop();
     this.player.unlock();
     const runId = this.runId;
-    const plan = buildTimerPlan(settings);
-    this.settings = settings;
-    this._plan.set(plan);
+    const parts = buildSessionParts(program, (step) => this.stepTitles.of(step));
+    this._program.set(program);
+    this._parts.set(parts);
     this._status.set('loading');
+    this._logEntry.set(undefined);
 
-    await this.player.preload(this.soundsFor(plan));
+    await this.player.preload(this.soundsFor(parts));
     if (runId === this.runId) {
+      this.startedAt = Date.now();
       this.resume();
     }
   }
 
   restart(): void {
-    if (this.settings) {
-      void this.start(this.settings);
+    const program = this._program();
+    if (program) {
+      void this.start(program);
     }
   }
 
@@ -96,8 +131,10 @@ export class TimerSession {
       return;
     }
     this.elapsedBeforeResume = this.currentElapsed();
+    this.trainedBeforeResume = this.trainedSeconds();
     this.clearTick();
     this._status.set('paused');
+    this.player.silence();
   }
 
   resume(): void {
@@ -106,6 +143,7 @@ export class TimerSession {
       return;
     }
     this.resumedAt = performance.now();
+    this.trainingResumedAt = this.resumedAt;
     this._status.set('running');
     this.tickHandle = setInterval(() => this.tick(), TICK_MS);
     void this.wakeLock.request();
@@ -122,67 +160,148 @@ export class TimerSession {
 
   /** Jumps to the next phase. Callouts in the skipped part stay silent; bells at the boundary play. */
   skipPhase(): void {
-    const plan = this._plan();
+    const plan = this.plan();
     const phase = this.phase();
-    const status = this._status();
-    if (!plan || !phase || (status !== 'running' && status !== 'paused')) {
+    if (!plan || !phase || !this.isActive()) {
       return;
     }
-    this.elapsedBeforeResume = phase.end;
-    this.resumedAt = performance.now();
-    this._elapsed.set(phase.end);
-    this._lastCallout.set(undefined);
+    if (phase.end >= plan.duration && this.nextPart()) {
+      this.skipPart();
+      return;
+    }
+    this.jumpTo(phase.end);
     while (this.nextCueIndex < plan.cues.length && plan.cues[this.nextCueIndex].at < phase.end) {
       this.nextCueIndex++;
     }
-    if (status === 'running' || phase.end >= plan.duration) {
+    if (this._status() === 'running' || phase.end >= plan.duration) {
       this.tick();
     }
   }
 
+  /** Jumps to the next timer or break of a workout. */
+  skipPart(): void {
+    if (!this.nextPart() || !this.isActive()) {
+      return;
+    }
+    this.player.silence();
+    this._partIndex.update((index) => index + 1);
+    this.nextCueIndex = 0;
+    this.jumpTo(0);
+    if (this._status() === 'running') {
+      this.tick();
+    }
+  }
+
+  /** Ends the training. What was done until now still goes into the log. */
   stop(): void {
     this.runId++;
+    if (this.isActive()) {
+      this.recordTraining();
+    }
     this.clearTick();
+    this.player.silence();
     this.elapsedBeforeResume = 0;
+    this.trainedBeforeResume = 0;
+    this.roundsDone = 0;
     this.nextCueIndex = 0;
     this._elapsed.set(0);
     this._lastCallout.set(undefined);
-    this._plan.set(undefined);
+    this._parts.set([]);
+    this._partIndex.set(0);
     this._status.set('idle');
     void this.wakeLock.release();
   }
 
+  private isActive(): boolean {
+    const status = this._status();
+    return status === 'running' || status === 'paused';
+  }
+
+  private jumpTo(seconds: number): void {
+    this.elapsedBeforeResume = seconds;
+    this.resumedAt = performance.now();
+    this._elapsed.set(seconds);
+    this._lastCallout.set(undefined);
+  }
+
   private tick(): void {
-    const plan = this._plan();
-    if (!plan) {
-      return;
-    }
-    const elapsed = Math.min(this.currentElapsed(), plan.duration);
-    this._elapsed.set(elapsed);
-    this.playDueCues(plan, elapsed);
-    if (elapsed >= plan.duration) {
-      this.finish(plan);
+    let part = this.part();
+    while (part) {
+      const { plan } = part;
+      const current = this.currentElapsed();
+      const elapsed = Math.min(current, plan.duration);
+      this.countRounds(part, elapsed);
+      this._elapsed.set(elapsed);
+      this.playDueCues(part, elapsed);
+      if (elapsed < plan.duration) {
+        return;
+      }
+      if (!this.nextPart()) {
+        this.finish(plan.duration, current - plan.duration);
+        return;
+      }
+      // The time beyond the end already belongs to the next part, so the workout never drifts.
+      this._partIndex.update((index) => index + 1);
+      this.nextCueIndex = 0;
+      this.jumpTo(current - plan.duration);
+      part = this.part();
     }
   }
 
-  private playDueCues(plan: TimerPlan, elapsed: number): void {
-    const language = this.i18n.language();
+  /** Counts rounds that ended since the last tick; skipped ones don't count. */
+  private countRounds({ plan }: SessionPart, elapsed: number): void {
+    const before = this._elapsed();
+    this.roundsDone += plan.phases.filter(
+      (phase) => phase.kind === 'work' && phase.end > before && phase.end <= elapsed,
+    ).length;
+  }
+
+  private playDueCues({ plan, title }: SessionPart, elapsed: number): void {
     while (this.nextCueIndex < plan.cues.length && plan.cues[this.nextCueIndex].at <= elapsed) {
       const cue = plan.cues[this.nextCueIndex++];
-      const sound = SOUNDS_BY_ID.get(cue.soundId);
-      if (!sound || elapsed - cue.at > LATE_TOLERANCE_SECONDS) {
+      if (elapsed - cue.at > LATE_TOLERANCE_SECONDS) {
         continue;
       }
-      this.player.play(toPlayableSound(sound, language));
-      this._lastCallout.set(cue.kind === 'callout' ? cue : undefined);
+      if (cue.soundId === SPOKEN_TITLE) {
+        this.player.speak(title, this.i18n.locale());
+        continue;
+      }
+      const sound = this.library.playable(cue.soundId);
+      if (sound) {
+        this.player.play(sound);
+        this._lastCallout.set(cue.kind === 'callout' ? cue : undefined);
+      }
     }
   }
 
-  private finish(plan: TimerPlan): void {
+  /** `overdue` is how long ago the end really was, e.g. when the phone was locked. */
+  private finish(duration: number, overdue: number): void {
+    this.recordTraining(overdue);
     this.clearTick();
-    this.elapsedBeforeResume = plan.duration;
+    this.elapsedBeforeResume = duration;
     this._status.set('finished');
     void this.wakeLock.release();
+  }
+
+  private recordTraining(overdue = 0): void {
+    const program = this._program();
+    if (!program) {
+      return;
+    }
+    const title =
+      program.kind === 'workout'
+        ? program.workout.name
+        : (program.name ?? settingsTitle(program.settings, this.i18n.t()));
+    this._logEntry.set(
+      this.log.record({
+        startedAt: this.startedAt,
+        source: program.kind,
+        title,
+        seconds: this.trainedSeconds() - overdue,
+        rounds: this.roundsDone,
+        plannedRounds: this._parts().reduce((total, part) => total + part.plan.rounds, 0),
+      }),
+    );
   }
 
   private currentElapsed(): number {
@@ -191,17 +310,20 @@ export class TimerSession {
       : this.elapsedBeforeResume;
   }
 
+  /** Time the training was running: pauses and skipped parts don't count. */
+  private trainedSeconds(): number {
+    return this._status() === 'running'
+      ? this.trainedBeforeResume + (performance.now() - this.trainingResumedAt) / 1000
+      : this.trainedBeforeResume;
+  }
+
   private clearTick(): void {
     clearInterval(this.tickHandle);
     this.tickHandle = undefined;
   }
 
-  private soundsFor(plan: TimerPlan) {
-    const language = this.i18n.language();
-    const ids = new Set(plan.cues.map((cue) => cue.soundId));
-    return [...ids]
-      .map((id) => SOUNDS_BY_ID.get(id))
-      .filter((sound) => sound !== undefined)
-      .map((sound) => toPlayableSound(sound, language));
+  private soundsFor(parts: readonly SessionPart[]) {
+    const ids = new Set(parts.flatMap((part) => part.plan.cues.map((cue) => cue.soundId)));
+    return [...ids].map((id) => this.library.playable(id)).filter((sound) => sound !== undefined);
   }
 }

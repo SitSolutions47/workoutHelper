@@ -1,0 +1,131 @@
+@let fields = settings();
+@let current = value();
+
+<section class="card" aria-labelledby="timer-rounds-heading">
+  <h2 id="timer-rounds-heading" class="section-heading">{{ t().timer.roundsSection }}</h2>
+  <app-stepper
+    [formField]="fields.rounds"
+    [label]="t().timer.rounds"
+    [step]="limits.rounds.step"
+    [valueText]="t().timer.roundsText"
+  />
+  <app-stepper
+    [formField]="fields.workSeconds"
+    [label]="t().timer.work"
+    [step]="limits.workSeconds.step"
+    [format]="formatClock"
+    [valueText]="t().units.duration"
+  />
+  <app-stepper
+    [formField]="fields.breakSeconds"
+    [label]="t().timer.rest"
+    [step]="limits.breakSeconds.step"
+    [format]="formatClock"
+    [valueText]="t().units.duration"
+  />
+  <app-stepper
+    [formField]="fields.prepSeconds"
+    [label]="t().timer.prep"
+    [step]="limits.prepSeconds.step"
+    [format]="formatClock"
+    [valueText]="t().units.duration"
+  />
+</section>
+
+<details class="card panel">
+  <summary class="panel-summary">
+    <span class="panel-text">
+      <span class="section-heading">{{ t().timer.calloutsSection }}</span>
+      <span class="panel-value">{{ calloutsSummary() }}</span>
+    </span>
+    <app-icon class="panel-chevron" name="expand-more" />
+  </summary>
+  <div class="panel-body">
+    <label class="toggle-row">
+      <span>{{ t().timer.calloutsToggle }}</span>
+      <input type="checkbox" role="switch" class="switch" [formField]="fields.calloutsEnabled" />
+    </label>
+    @if (current.calloutsEnabled) {
+      <p class="hint">{{ t().timer.calloutsPick }}</p>
+      <app-sound-picker class="sounds" [formField]="fields.soundIds" />
+      <app-stepper
+        [formField]="fields.minGapSeconds"
+        [label]="t().timer.minGap"
+        [step]="limits.gapSeconds.step"
+        [format]="t().units.secondsShort"
+        [valueText]="t().units.seconds"
+      />
+      <app-stepper
+        [formField]="fields.maxGapSeconds"
+        [label]="t().timer.maxGap"
+        [step]="limits.gapSeconds.step"
+        [format]="t().units.secondsShort"
+        [valueText]="t().units.seconds"
+      />
+      <p class="hint">{{ t().timer.calloutsHint }}</p>
+    } @else {
+      <p class="hint">{{ t().timer.calloutsOffHint }}</p>
+    }
+  </div>
+</details>
+
+<details #structurePanel class="card panel">
+  <summary class="panel-summary">
+    <span class="panel-text">
+      <span class="section-heading">{{ t().timer.structureSection }}</span>
+      <span class="panel-value">{{ structureSummary() }}</span>
+    </span>
+    <app-icon class="panel-chevron" name="expand-more" />
+  </summary>
+  <div class="panel-body">
+    <app-select-field
+      [formField]="fields.intervalSeconds"
+      [label]="t().timer.interval"
+      [options]="intervalOptions()"
+      describedBy="timer-interval-hint"
+    />
+    @if (intervalInvalid()) {
+      <p class="error-text" role="alert">{{ t().timer.intervalFit }}</p>
+    }
+    <p id="timer-interval-hint" class="hint">{{ t().timer.intervalHint }}</p>
+    <app-stepper
+      [formField]="fields.countdownSeconds"
+      [label]="t().timer.countdown"
+      [step]="limits.countdownSeconds.step"
+      [format]="t().timer.countdownValue"
+      [valueText]="t().timer.countdownText"
+    />
+    <p class="hint">{{ t().timer.countdownHint }}</p>
+  </div>
+</details>
+
+<details class="card panel">
+  <summary class="panel-summary">
+    <span class="panel-text">
+      <span class="section-heading">{{ t().timer.signalsSection }}</span>
+      <span class="panel-value">{{ signalsSummary() }}</span>
+    </span>
+    <app-icon class="panel-chevron" name="expand-more" />
+  </summary>
+  <div class="panel-body">
+    <app-sound-select
+      [label]="t().timer.signals.roundStart"
+      [formField]="fields.signals.roundStart"
+    />
+    @if (current.intervalSeconds > 0) {
+      <app-sound-select
+        [label]="t().timer.signals.interval"
+        [formField]="fields.signals.interval"
+      />
+    }
+    @if (current.countdownSeconds > 0) {
+      <app-sound-select
+        purpose="countdown"
+        [label]="t().timer.signals.countdown"
+        [formField]="fields.signals.countdown"
+      />
+    }
+    <app-sound-select [label]="t().timer.signals.roundEnd" [formField]="fields.signals.roundEnd" />
+    <app-sound-select [label]="t().timer.signals.finish" [formField]="fields.signals.finish" />
+  </div>
+</details>

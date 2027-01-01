@@ -151,6 +151,97 @@ def wood_block():
     return struck([(1050, 1, 0.035), (1690, 0.6, 0.02), (2600, 0.3, 0.01)], 0.18)
 
 
+def sequence(*parts):
+    """Joins sounds and pauses (given in seconds) one after another."""
+    return np.concatenate([silence(part) if np.isscalar(part) else part for part in parts])
+
+
+def overlap(duration, *hits):
+    """Mixes (start, sound) pairs, so tails ring into each other."""
+    out = np.zeros(int(duration * RATE))
+    for start, sound in hits:
+        offset = int(start * RATE)
+        length = min(len(sound), len(out) - offset)
+        out[offset : offset + length] += sound[:length]
+    return out
+
+
+def sweep(start, end, duration, harmonics=5):
+    """Tone gliding from one frequency to another."""
+    t = time_axis(duration)
+    frequency = start * (end / start) ** (t / duration)
+    return np.tanh(1.2 * saw(np.cumsum(frequency) / RATE, harmonics)) * hold(len(t), 0.01, 0.06)
+
+
+def noise_burst(duration, low, high, decay, seed):
+    """Band-limited noise with a sharp attack, for percussion."""
+    length = int(duration * RATE)
+    spectrum = np.fft.rfft(np.random.default_rng(seed).normal(0, 1, length))
+    frequencies = np.fft.rfftfreq(length, 1 / RATE)
+    spectrum[(frequencies < low) | (frequencies > high)] = 0
+    noise = np.fft.irfft(spectrum, length)
+    return noise / np.max(np.abs(noise)) * envelope(length, attack=0.001, decay=decay)
+
+
+def drum(pitch=95, duration=0.35):
+    # The click and the overtone keep it audible on phone speakers.
+    t = time_axis(duration)
+    body = np.sin(2 * np.pi * np.cumsum(pitch * (1 + 2.5 * np.exp(-t / 0.02))) / RATE)
+    overtone = 0.5 * np.sin(2 * np.pi * 3.1 * pitch * t) * np.exp(-t / 0.06)
+    skin = np.tanh(2.2 * (body + overtone)) * envelope(len(t), attack=0.001, decay=0.12)
+    return skin + 0.5 * noise_burst(duration, 800, 5000, 0.01, 11)
+
+
+def snare():
+    body = struck([(190, 0.6, 0.05), (330, 0.4, 0.04)], 0.25)
+    return body + noise_burst(0.25, 1200, 9000, 0.06, 12)
+
+
+def drum_roll(duration=1.1):
+    hits = []
+    for index, start in enumerate(np.arange(0, duration - 0.25, 0.055)):
+        level = 0.35 + 0.65 * start / duration
+        hits.append((start, level * noise_burst(0.12, 300, 7000, 0.03, 20 + index)))
+    return overlap(duration, *hits, (duration - 0.25, 1.4 * snare()))
+
+
+def bright_note(frequency, duration, decay):
+    return struck([(frequency, 1, decay), (2 * frequency, 0.4, decay * 0.6),
+                   (3 * frequency, 0.2, decay * 0.4)], duration)
+
+
+def fanfare():
+    notes = [(0, 523, 0.16), (0.15, 659, 0.16), (0.3, 784, 0.16), (0.45, 1047, 0.6)]
+    return overlap(1.1, *[(at, np.tanh(1.3 * saw(f * time_axis(d), 8)) * hold(int(d * RATE), 0.01, 0.06))
+                          for at, f, d in notes])
+
+
+def laser():
+    return sweep(2600, 320, 0.28, 3)
+
+
+def sonar():
+    return struck([(1180, 1, 0.45), (1188, 0.5, 0.4), (2360, 0.15, 0.15)], 1.3, attack=0.004)
+
+
+def school_bell(duration=1.0):
+    strikes = [(at, bell(1, 0, 0.3)) for at in np.arange(0, duration - 0.3, 0.05)]
+    return overlap(duration, *strikes)
+
+
+def anvil():
+    return struck([(1410, 1, 0.3), (2290, 0.8, 0.22), (3620, 0.6, 0.16), (5180, 0.3, 0.08)], 0.9)
+
+
+def ship_horn(duration=1.2):
+    t = time_axis(duration)
+    return np.tanh(saw(147 * t, 24) + saw(185 * t, 20)) * hold(len(t), 0.06, 0.15)
+
+
+def klaxon():
+    return sequence(sweep(330, 620, 0.32, 9), 0.06, sweep(330, 620, 0.32, 9))
+
+
 def normalize(signal, peak=0.89):  # about -1 dBFS
     signal = np.asarray(signal, dtype=np.float64)
     tail = np.concatenate([signal, np.zeros(int(0.02 * RATE))])
@@ -185,6 +276,34 @@ SOUNDS = {
     "signals/chime": chime,
     "signals/cowbell": cowbell,
     "signals/wood-block": wood_block,
+    "signals/triple-beep": lambda: sequence(
+        square(880, 0.1), 0.08, square(880, 0.1), 0.08, square(880, 0.1)
+    ),
+    "signals/long-beep": lambda: square(880, 0.8, decay=3) * hold(int(0.8 * RATE), 0.005, 0.03),
+    "signals/rising": lambda: sweep(440, 1320, 0.45),
+    "signals/falling": lambda: sweep(1320, 440, 0.45),
+    "signals/ping": lambda: bright_note(1760, 0.5, 0.15),
+    "signals/ding-dong": lambda: overlap(
+        1.1, (0, bright_note(988, 0.9, 0.3)), (0.32, bright_note(784, 0.75, 0.35))
+    ),
+    "signals/sonar": sonar,
+    "signals/laser": laser,
+    "signals/coin": lambda: overlap(
+        0.6, (0, square(988, 0.08, decay=0.5)), (0.08, square(1319, 0.5, decay=0.15))
+    ),
+    "signals/power-up": lambda: sequence(*[square(f, 0.07, decay=0.4) for f in (523, 659, 784, 1047, 1319)]),
+    "signals/fanfare": fanfare,
+    "signals/drum": drum,
+    "signals/double-drum": lambda: overlap(0.6, (0, drum()), (0.2, drum(120))),
+    "signals/snare": snare,
+    "signals/drum-roll": drum_roll,
+    "signals/triple-clap": lambda: sequence(clap(), 0.07, clap(), 0.07, clap()),
+    "signals/anvil": anvil,
+    "signals/school-bell": school_bell,
+    "signals/klaxon": klaxon,
+    "signals/ship-horn": ship_horn,
+    "signals/double-whistle": lambda: sequence(whistle(0.2), 0.07, whistle(0.4)),
+    "signals/long-whistle": lambda: whistle(1.1),
     "bells/round-start": lambda: bell(strikes=1),
     "bells/round-end": lambda: bell(strikes=3),
 }

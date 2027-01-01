@@ -1,22 +1,58 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { CanActivateFn, Router, Routes } from '@angular/router';
+import { SHARE_PARAMETER } from './features/share/model/share-link';
 
-/** Route titles are translation keys, see `TranslatedTitleStrategy`. */
+/** Shared links point to the start page, so they work on any static file host. */
+const openSharedLink: CanActivateFn = (route) =>
+  route.fragment?.startsWith(SHARE_PARAMETER)
+    ? inject(Router).createUrlTree(['/import'], { fragment: route.fragment })
+    : true;
+
+/**
+ * Route titles are translation keys, see `TranslatedTitleStrategy`. `mainPage` marks the start
+ * pages of the app's main areas, which show the bottom navigation.
+ */
 export const routes: Routes = [
   {
     path: '',
     pathMatch: 'full',
     title: 'home',
+    data: { mainPage: true },
+    canActivate: [openSharedLink],
     loadComponent: () => import('./features/home/home').then((m) => m.Home),
-  },
-  {
-    path: 'settings',
-    title: 'settings',
-    loadComponent: () => import('./features/settings/settings').then((m) => m.Settings),
   },
   {
     path: 'timer',
     loadChildren: () =>
       import('./features/sound-timer/sound-timer.routes').then((m) => m.SOUND_TIMER_ROUTES),
+  },
+  {
+    path: 'workouts',
+    loadChildren: () =>
+      import('./features/sound-timer/workout.routes').then((m) => m.WORKOUT_ROUTES),
+  },
+  {
+    path: 'log',
+    loadChildren: () =>
+      import('./features/training-log/training-log.routes').then((m) => m.TRAINING_LOG_ROUTES),
+  },
+  {
+    path: 'settings',
+    title: 'settings',
+    data: { mainPage: true },
+    loadComponent: () => import('./features/settings/settings').then((m) => m.Settings),
+  },
+  {
+    path: 'sounds',
+    title: 'sounds',
+    loadComponent: () =>
+      import('./features/sound-timer/own-sounds-page/own-sounds-page').then((m) => m.OwnSoundsPage),
+  },
+  {
+    path: 'import',
+    title: 'import',
+    loadComponent: () =>
+      import('./features/share/import-page/import-page').then((m) => m.ImportPage),
   },
   {
     path: 'listen',

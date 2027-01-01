@@ -1,0 +1,93 @@
+<dialog #dialog class="dialog" aria-labelledby="share-title">
+  <div class="dialog-body">
+    <div class="header">
+      <h2 id="share-title" class="section-heading">{{ title() }}</h2>
+      <button
+        type="button"
+        class="icon-button"
+        [attr.aria-label]="t().common.dismiss"
+        (click)="close()"
+      >
+        <app-icon name="close" />
+      </button>
+    </div>
+
+    <section aria-labelledby="share-qr-heading">
+      <h3 id="share-qr-heading">{{ t().share.qrHeading }}</h3>
+      @let code = qrCode();
+      @if (code === 'too-large') {
+        <p>{{ t().share.qrTooLarge }}</p>
+      } @else {
+        <div class="code">
+          @if (code) {
+            <svg
+              role="img"
+              shape-rendering="crispEdges"
+              [attr.viewBox]="'0 0 ' + code.size + ' ' + code.size"
+              [attr.aria-label]="t().share.qrLabel"
+            >
+              <path [attr.d]="code.path" />
+            </svg>
+          }
+        </div>
+        <p class="hint">{{ t().share.qrHint }}</p>
+        @if (hasOwnSounds()) {
+          <p class="hint">{{ t().share.qrWithoutSounds }}</p>
+        }
+      }
+    </section>
+
+    <section aria-labelledby="share-file-heading">
+      <h3 id="share-file-heading">{{ t().share.fileHeading }}</h3>
+      <p class="hint">{{ t().share.fileHint }}</p>
+      @if (canShareFile()) {
+        <button type="button" class="button button--primary" (click)="sendFile()">
+          <app-icon name="bluetooth" />
+          {{ t().share.sendFile }}
+        </button>
+      } @else {
+        <button
+          type="button"
+          class="button button--primary"
+          [disabled]="!file()"
+          (click)="saveFile()"
+        >
+          <app-icon name="download" />
+          {{ t().share.saveFile }}
+        </button>
+      }
+    </section>
+
+    <section aria-labelledby="share-link-heading">
+      <h3 id="share-link-heading">{{ t().share.linkHeading }}</h3>
+      <div class="button-row">
+        @if (canShareLink) {
+          <button
+            type="button"
+            class="button button--secondary"
+            [disabled]="!link()"
+            (click)="sendLink()"
+          >
+            <app-icon name="share" />
+            {{ t().share.sendLink }}
+          </button>
+        }
+        <button
+          type="button"
+          class="button button--secondary"
+          [disabled]="!link()"
+          (click)="copyLink()"
+        >
+          <app-icon name="link" />
+          {{ t().share.copyLink }}
+        </button>
+      </div>
+    </section>
+
+    <p class="message" role="status">
+      @if (message(); as key) {
+        {{ t().share[key] }}
+      }
+    </p>
+  </div>
+</dialog>

@@ -18,7 +18,9 @@ export const SOUND_TIMER_ROUTES: Routes = [
     path: 'run',
     title: 'run',
     // A workout only starts from a tap in the setup screen (required for audio), e.g. not on reload.
-    canActivate: [() => inject(TimerSession).status() !== 'idle' || inject(Router).parseUrl('/timer')],
+    canActivate: [
+      () => inject(TimerSession).status() !== 'idle' || inject(Router).parseUrl('/timer'),
+    ],
     loadComponent: () => import('./timer-run/timer-run').then((m) => m.TimerRun),
   },
 ];

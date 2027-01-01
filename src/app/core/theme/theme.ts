@@ -14,8 +14,18 @@ export type ThemeAccent = (typeof THEME_ACCENTS)[number];
 export const THEME_STORAGE_KEY = 'theme';
 export const ACCENT_STORAGE_KEY = 'accent';
 
-/** Browser UI color per theme; matches `--color-bg` in `styles.scss`. */
-const THEME_COLORS = { light: '#f4f3f1', dark: '#121212' } as const;
+/** Browser UI color per theme; matches `--color-bg` in `styles.scss` and the manifests. */
+const THEME_COLORS = { light: '#eef0f3', dark: '#0e1014' } as const;
+
+/**
+ * Android colors its navigation bar after the installed app's manifest instead of the page, so a
+ * theme chosen in the app needs its own manifest. Without a color, the bar follows the device.
+ */
+const MANIFESTS: Readonly<Record<ThemePreference, string>> = {
+  system: 'manifest.webmanifest',
+  light: 'manifest-light.webmanifest',
+  dark: 'manifest-dark.webmanifest',
+};
 
 function isThemePreference(value: unknown): value is ThemePreference {
   return typeof value === 'string' && (THEME_PREFERENCES as readonly string[]).includes(value);
@@ -65,7 +75,13 @@ export class Theme {
       this.storage.write(ACCENT_STORAGE_KEY, accent);
     });
 
-    effect(() => this.storage.write(THEME_STORAGE_KEY, this._preference()));
+    effect(() => {
+      const preference = this._preference();
+      this.document
+        .querySelector('link[rel="manifest"]')
+        ?.setAttribute('href', MANIFESTS[preference]);
+      this.storage.write(THEME_STORAGE_KEY, preference);
+    });
   }
 
   setPreference(preference: ThemePreference): void {

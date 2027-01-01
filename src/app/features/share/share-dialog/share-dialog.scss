@@ -1,0 +1,54 @@
+.dialog {
+  width: min(100% - 2rem, 28rem);
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+
+  .section-heading {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .icon-button {
+    margin: -0.5rem -0.5rem -0.5rem 0;
+  }
+}
+
+section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+h3 {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+// Black on white in both themes: many scanners can't read inverted codes.
+.code {
+  width: min(100%, 20rem);
+  aspect-ratio: 1;
+  margin: 0 auto;
+  border-radius: var(--radius-small);
+  background: #ffffff;
+  color: #000000;
+
+  svg {
+    display: block;
+    width: 100%;
+    fill: currentColor;
+  }
+}
+
+.message {
+  font-weight: 600;
+
+  &:empty {
+    margin-top: -1rem;
+  }
+}

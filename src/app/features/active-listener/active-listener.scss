@@ -35,15 +35,16 @@
 }
 
 .clock-label {
-  font-size: 1.125rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 750;
+  line-height: 1.1;
 }
 
 .clock {
-  font-size: clamp(4.5rem, 24vw, 8rem);
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-size: clamp(5rem, 27vw, 9rem);
+  font-weight: 850;
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }

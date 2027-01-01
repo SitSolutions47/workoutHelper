@@ -2,6 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { PlayableSound, SoundPlayer } from '../../../core/audio/sound-player';
 import { ScreenWakeLock } from '../../../core/wake-lock/screen-wake-lock';
 import { DEFAULT_SIGNALS, TimerSettings } from '../model/timer-settings';
+import { TrainingLog } from '../../training-log/services/training-log';
+import { Workout, createBreakStep, createTimerStep } from '../model/workout';
 import { TimerSession } from './timer-session';
 
 /** One round, callouts every 2s, so every cue time is predictable. */
@@ -23,6 +25,7 @@ const TICK_MS = 50;
 
 class SoundPlayerStub {
   readonly played: string[] = [];
+  readonly spoken: string[] = [];
   unlockCount = 0;
 
   unlock(): void {
@@ -30,6 +33,11 @@ class SoundPlayerStub {
   }
 
   async preload(): Promise<void> {}
+  silence(): void {}
+
+  speak(text: string): void {
+    this.spoken.push(text);
+  }
 
   play(sound: PlayableSound): void {
     this.played.push(sound.url.replace('sounds/', '').replace('.mp3', ''));
@@ -71,6 +79,7 @@ describe('TimerSession', () => {
   const callouts = () => player.played.filter((id) => id === 'de/numbers/1');
 
   beforeEach(async () => {
+    localStorage.clear();
     clock = 0;
     vi.useFakeTimers();
     vi.spyOn(performance, 'now').mockImplementation(() => clock);
@@ -83,7 +92,7 @@ describe('TimerSession', () => {
       ],
     });
     session = TestBed.inject(TimerSession);
-    await session.start(SETTINGS);
+    await session.start({ kind: 'timer', settings: SETTINGS });
   });
 
   afterEach(() => {
@@ -168,11 +177,14 @@ describe('TimerSession', () => {
   it('reports the interval position and counts down the end of the phase', async () => {
     player.played.length = 0;
     await session.start({
-      ...SETTINGS,
-      workSeconds: 20,
-      intervalSeconds: 5,
-      countdownSeconds: 3,
-      calloutsEnabled: false,
+      kind: 'timer',
+      settings: {
+        ...SETTINGS,
+        workSeconds: 20,
+        intervalSeconds: 5,
+        countdownSeconds: 3,
+        calloutsEnabled: false,
+      },
     });
 
     advance(6);
@@ -194,5 +206,122 @@ describe('TimerSession', () => {
 
     advance(8);
     expect(session.lastCallout()).toBeUndefined();
+  });
+
+  describe('with a workout', () => {
+    const quiet: TimerSettings = { ...SETTINGS, calloutsEnabled: false, workSeconds: 40 };
+    const workout: Workout = {
+      id: 'w',
+      name: 'Boxtraining',
+      description: '',
+      steps: [
+        createTimerStep('', quiet, 'sections.warm-up'),
+        { ...createBreakStep(60), countdownSeconds: 0 },
+        createTimerStep('Sandsack', { ...quiet, rounds: 2, breakSeconds: 10 }, 'title'),
+      ],
+    };
+
+    beforeEach(async () => {
+      player.played.length = 0;
+      await session.start({ kind: 'workout', workout });
+    });
+
+    it('announces each part and moves on by itself without drifting', () => {
+      expect(session.part()?.title).toBe('Warm-up');
+      expect(session.nextPart()?.title).toBe('1 Minute Pause');
+      expect(session.totalRemaining()).toBeCloseTo(40 + 60 + 90, 1);
+
+      advance(41);
+      expect(session.partIndex()).toBe(1);
+      expect(session.phaseRemaining()).toBeCloseTo(59, 1);
+      expect(player.played).toContain('de/sections/warm-up');
+
+      advance(62);
+      expect(player.played).toContain('de/breaks/break-60');
+      expect(session.partIndex()).toBe(2);
+      expect(session.phaseRemaining()).toBeCloseTo(37, 1);
+      expect(player.spoken).toEqual(['Sandsack']);
+
+      advance(90);
+      expect(session.status()).toBe('finished');
+    });
+
+    it('catches up across several parts after the page was asleep', () => {
+      jump(40 + 60 + 5);
+
+      expect(session.partIndex()).toBe(2);
+      expect(session.phaseRemaining()).toBeCloseTo(35, 1);
+      // Everything that was due during the sleep is over, so nothing plays late.
+      expect(player.played).not.toContain('de/breaks/break-60');
+    });
+
+    it('skips to the next part, also from the last phase of a part', () => {
+      session.skipPart();
+      expect(session.partIndex()).toBe(1);
+      expect(session.phaseRemaining()).toBeCloseTo(60, 1);
+
+      session.skipPhase();
+      expect(session.partIndex()).toBe(2);
+      expect(session.status()).toBe('running');
+    });
+  });
+
+  describe('training log', () => {
+    let log: TrainingLog;
+    const long: TimerSettings = { ...SETTINGS, rounds: 2, workSeconds: 60, breakSeconds: 30 };
+
+    beforeEach(async () => {
+      log = TestBed.inject(TrainingLog);
+      await session.start({ kind: 'timer', settings: long, name: 'Sparring' });
+    });
+
+    it('records a finished timer', () => {
+      advance(151);
+
+      expect(session.status()).toBe('finished');
+      expect(log.entries()).toHaveLength(1);
+      expect(session.logEntry()).toEqual(log.entries()[0]);
+      expect(log.entries()[0]).toMatchObject({
+        source: 'timer',
+        title: 'Sparring',
+        seconds: 150,
+        rounds: 2,
+        plannedRounds: 2,
+      });
+    });
+
+    it('leaves out pauses, skipped parts and the time after the end', () => {
+      advance(20);
+      session.pause();
+      advance(500);
+      session.resume();
+      session.skipPhase();
+      // The page sleeps through the break, the last round and another 10 minutes.
+      jump(90 + 600);
+
+      expect(log.entries()[0]).toMatchObject({ seconds: 110, rounds: 1, plannedRounds: 2 });
+    });
+
+    it('records what was done when the training is stopped', () => {
+      advance(70);
+      session.stop();
+
+      expect(log.entries()[0]).toMatchObject({ seconds: 70, rounds: 1 });
+    });
+
+    it('ignores very short runs', () => {
+      advance(20);
+      session.stop();
+
+      expect(log.entries()).toEqual([]);
+      expect(session.logEntry()).toBeUndefined();
+    });
+
+    it('records a training only once when it is left after the end', () => {
+      advance(151);
+      session.stop();
+
+      expect(log.entries()).toHaveLength(1);
+    });
   });
 });

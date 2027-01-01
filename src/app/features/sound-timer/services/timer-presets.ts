@@ -1,5 +1,7 @@
 import { Service, effect, inject, signal } from '@angular/core';
+import { createId } from '../../../core/id/create-id';
 import { LocalStorage } from '../../../core/storage/local-storage';
+import { parseList } from '../../../core/storage/parse';
 import {
   Favorite,
   FavoriteDetails,
@@ -13,6 +15,7 @@ import {
   copyTimerSettings,
   parseTimerSettings,
   sameTimerSettings,
+  withoutSound,
 } from '../model/timer-settings';
 
 export const HISTORY_LIMIT = 10;
@@ -170,18 +173,23 @@ export class TimerPresets {
     this.draft.set(copyTimerSettings(settings));
   }
 
-  private readList<T>(key: string, parse: (item: unknown) => T | undefined): T[] {
-    const stored = this.storage.read(key);
-    if (!Array.isArray(stored)) {
-      return [];
-    }
-    return stored.map(parse).filter((item): item is T => item !== undefined);
+  /** Removes a deleted sound from every stored configuration. */
+  forgetSound(soundId: string): void {
+    this.draft.update((settings) => withoutSound(settings, soundId));
+    this._history.update((entries) =>
+      entries.map((entry) => ({ ...entry, settings: withoutSound(entry.settings, soundId) })),
+    );
+    this._favorites.update((favorites) =>
+      favorites.map((favorite) => ({
+        ...favorite,
+        settings: withoutSound(favorite.settings, soundId),
+      })),
+    );
   }
-}
 
-/** Not `crypto.randomUUID()`: that's missing on plain-http LAN addresses used for phone testing. */
-function createId(): string {
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  private readList<T>(key: string, parse: (item: unknown) => T | undefined): T[] {
+    return parseList(this.storage.read(key), parse);
+  }
 }
 
 function parseHistoryEntry(value: unknown): HistoryEntry | undefined {

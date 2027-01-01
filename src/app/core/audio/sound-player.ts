@@ -10,7 +10,10 @@ export type SoundFallback =
   | { readonly kind: 'tone'; readonly tone: ToneName };
 
 export interface PlayableSound {
+  /** Where the file is; for sounds with their own `load`, just a unique name. */
   readonly url: string;
+  /** Reads the audio from somewhere other than `url`, e.g. from the device's storage. */
+  readonly load?: () => Promise<ArrayBuffer>;
   readonly fallback: SoundFallback;
 }
 
@@ -40,6 +43,7 @@ export class SoundPlayer {
   /** Decoded files by URL; `null` marks a URL without a usable file, so its fallback is used. */
   private readonly sounds = new Map<string, LoadedSound | null>();
   private readonly loading = new Map<string, Promise<void>>();
+  private readonly playing = new Set<AudioBufferSourceNode>();
 
   constructor() {
     const document = this.window?.document;
@@ -72,7 +76,7 @@ export class SoundPlayer {
   async preload(sounds: readonly PlayableSound[]): Promise<void> {
     const context = this.context;
     if (context) {
-      const loaded = Promise.all(sounds.map((sound) => this.load(context, sound.url)));
+      const loaded = Promise.all(sounds.map((sound) => this.load(context, sound)));
       let handle: ReturnType<typeof setTimeout> | undefined;
       const timeout = new Promise<void>((resolve) => {
         handle = setTimeout(resolve, PRELOAD_TIMEOUT_MS);
@@ -93,9 +97,22 @@ export class SoundPlayer {
       const gain = this.context.createGain();
       gain.gain.value = loaded.gain;
       source.connect(gain).connect(this.output);
+      source.onended = () => this.playing.delete(source);
+      this.playing.add(source);
       source.start();
     } else {
       this.playFallback(sound.fallback);
+    }
+  }
+
+  /** Ends whatever is playing, e.g. a long recording when the workout is paused. */
+  silence(): void {
+    for (const source of this.playing) {
+      source.stop();
+    }
+    this.playing.clear();
+    if (this.window && 'speechSynthesis' in this.window) {
+      this.window.speechSynthesis.cancel();
     }
   }
 
@@ -107,19 +124,13 @@ export class SoundPlayer {
     }
   }
 
-  private load(context: AudioContext, url: string): Promise<void> {
+  private load(context: AudioContext, { url, load }: PlayableSound): Promise<void> {
     if (this.sounds.has(url)) {
       return Promise.resolve();
     }
     let pending = this.loading.get(url);
     if (!pending) {
-      pending = fetch(url)
-        .then((response) => {
-          if (!response.ok) {
-            throw new Error(`Sound file not found: ${url}`);
-          }
-          return response.arrayBuffer();
-        })
+      pending = (load ?? (() => fetchFile(url)))()
         // Also rejects when a dev server answers a missing file with the HTML app shell.
         .then((data) => context.decodeAudioData(data))
         .then(
@@ -164,4 +175,12 @@ export class SoundPlayer {
     }
     this.speak(fallback.text, fallback.locale);
   }
+}
+
+async function fetchFile(url: string): Promise<ArrayBuffer> {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`Sound file not found: ${url}`);
+  }
+  return response.arrayBuffer();
 }

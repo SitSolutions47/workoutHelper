@@ -9,6 +9,7 @@ import {
   PreloadAllModules,
   TitleStrategy,
   provideRouter,
+  withComponentInputBinding,
   withNavigationErrorHandler,
   withPreloading,
 } from '@angular/router';
@@ -25,6 +26,7 @@ export const appConfig: ApplicationConfig = {
     // Loads the other pages in the background, so opening one doesn't wait for the network.
     provideRouter(
       routes,
+      withComponentInputBinding(),
       withPreloading(PreloadAllModules),
       withNavigationErrorHandler(reloadOnMissingPage),
     ),

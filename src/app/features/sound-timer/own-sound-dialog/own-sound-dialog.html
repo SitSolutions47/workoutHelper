@@ -1,0 +1,83 @@
+<dialog #dialog class="dialog" aria-labelledby="own-sound-title" (close)="reset()">
+  <div class="dialog-body">
+    <h2 id="own-sound-title" class="section-heading">{{ t().ownSounds.add }}</h2>
+
+    @switch (step()) {
+      @case ('choose') {
+        <div class="choices">
+          <button #next type="button" class="choice choice--record" (click)="record()">
+            <app-icon name="mic" />
+            {{ t().ownSounds.record }}
+          </button>
+          <button type="button" class="choice" (click)="fileInput.click()">
+            <app-icon name="folder-open" />
+            {{ t().ownSounds.chooseFile }}
+          </button>
+        </div>
+        <p class="hint">{{ t().ownSounds.chooseHint(limits.seconds) }}</p>
+      }
+      @case ('recording') {
+        <div class="recording">
+          <span class="recording-dot" aria-hidden="true"></span>
+          <p role="status">{{ t().ownSounds.recording }}</p>
+          <p class="recording-time" role="timer">{{ recordingTime() }}</p>
+        </div>
+        <button #next type="button" class="button button--primary" (click)="stopRecording()">
+          <app-icon name="stop" />
+          {{ t().ownSounds.stopRecording }}
+        </button>
+      }
+      @case ('processing') {
+        <p role="status">{{ t().ownSounds.processing }}</p>
+      }
+      @case ('review') {
+        <form id="own-sound-form" class="review" [formRoot]="nameForm">
+          <div class="button-row">
+            <button type="button" class="button button--secondary" (click)="preview()">
+              <app-icon name="volume-up" />
+              {{ t().settings.volumeTest }}
+            </button>
+            <button type="button" class="button button--secondary" (click)="retry()">
+              <app-icon name="replay" />
+              {{ t().ownSounds.retry }}
+            </button>
+          </div>
+          <label class="field">
+            <span>{{ t().ownSounds.nameLabel }}</span>
+            <input
+              #next
+              class="text-input"
+              type="text"
+              autocomplete="off"
+              enterkeyhint="done"
+              [formField]="nameForm.name"
+              [attr.aria-invalid]="showNameError()"
+              [attr.aria-describedby]="showNameError() ? 'own-sound-name-error' : null"
+            />
+          </label>
+          @if (showNameError()) {
+            <p id="own-sound-name-error" class="error-text">{{ t().ownSounds.nameRequired }}</p>
+          }
+        </form>
+      }
+    }
+
+    @if (error(); as key) {
+      <p class="error-text" role="alert">{{ t().ownSounds.errors[key] }}</p>
+    }
+
+    <!-- Opened by the button above; hidden controls can't be reached themselves. -->
+    <input #fileInput type="file" accept="audio/*" hidden (change)="chooseFile($event)" />
+
+    <div class="dialog-actions">
+      <button type="button" class="button button--secondary" (click)="close()">
+        {{ t().common.cancel }}
+      </button>
+      @if (step() === 'review') {
+        <button type="submit" form="own-sound-form" class="button button--primary">
+          {{ t().common.save }}
+        </button>
+      }
+    </div>
+  </div>
+</dialog>

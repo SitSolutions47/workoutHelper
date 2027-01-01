@@ -1,0 +1,149 @@
+<app-page-header [heading]="t().log.entryHeading" backLink="/log" />
+
+<main class="page">
+  <section class="card stack" [attr.aria-label]="t().log.entryHeading">
+    <label class="field">
+      <span>{{ t().log.titleLabel }}</span>
+      <input
+        class="text-input"
+        type="text"
+        autocomplete="off"
+        enterkeyhint="done"
+        [placeholder]="t().log.untitled"
+        [formField]="entryForm.title"
+      />
+    </label>
+    <label class="field">
+      <span>{{ t().log.dateLabel }}</span>
+      <input
+        class="text-input"
+        type="datetime-local"
+        [formField]="entryForm.startedAt"
+        [attr.aria-invalid]="entryForm.startedAt().invalid()"
+        [attr.aria-describedby]="entryForm.startedAt().invalid() ? 'log-date-error' : null"
+      />
+      @if (entryForm.startedAt().invalid()) {
+        <span id="log-date-error" class="error-text">{{ t().log.dateInvalid }}</span>
+      }
+    </label>
+    <div>
+      <app-stepper
+        [formField]="entryForm.minutes"
+        [label]="t().log.minutes"
+        [step]="limits.minutes.step"
+        [format]="t().units.minutesShort"
+        [valueText]="t().units.minutes"
+      />
+      <app-stepper
+        [formField]="entryForm.rounds"
+        [label]="t().log.rounds"
+        [step]="limits.rounds.step"
+        [valueText]="t().units.rounds"
+      />
+    </div>
+  </section>
+
+  <section class="card stack" [attr.aria-label]="t().log.noteLabel">
+    <label class="field">
+      <span>{{ t().log.noteLabel }}</span>
+      <textarea
+        class="text-input note"
+        rows="5"
+        [placeholder]="t().log.notePlaceholder"
+        [formField]="entryForm.note"
+        aria-describedby="log-note-count"
+      ></textarea>
+      <span class="field-meta">
+        <span></span>
+        <span id="log-note-count">{{ noteCount() }}</span>
+      </span>
+    </label>
+
+    <fieldset class="efforts">
+      <legend>{{ t().log.effort }}</legend>
+      <div class="effort-options">
+        @for (level of efforts; track level) {
+          <label class="effort">
+            <input
+              type="radio"
+              name="effort"
+              class="visually-hidden"
+              [value]="level"
+              [checked]="effort() === level"
+              (change)="selectEffort(level)"
+            />
+            <span class="effort-level">{{ level }}</span>
+            <span class="effort-name">{{ t().log.effortOptions[level] }}</span>
+          </label>
+        }
+      </div>
+      @if (effort()) {
+        <button type="button" class="text-button clear" (click)="selectEffort(undefined)">
+          {{ t().log.noEffort }}
+        </button>
+      }
+    </fieldset>
+  </section>
+
+  <section class="card stack" aria-labelledby="details-heading">
+    <div>
+      <h2 id="details-heading" class="section-heading" tabindex="-1">{{ t().log.details }}</h2>
+      <p class="hint">{{ t().log.detailsHint }}</p>
+    </div>
+    @for (detail of entryForm.details; track $index) {
+      <div class="detail">
+        <input
+          class="text-input"
+          type="text"
+          autocomplete="off"
+          list="detail-labels"
+          [attr.aria-label]="t().log.detailLabel"
+          [placeholder]="t().log.detailLabel"
+          [formField]="detail.label"
+        />
+        <input
+          class="text-input"
+          type="text"
+          autocomplete="off"
+          [attr.aria-label]="t().log.detailValue"
+          [placeholder]="t().log.detailValue"
+          [formField]="detail.value"
+        />
+        <button
+          type="button"
+          class="icon-button"
+          [attr.aria-label]="t().log.removeDetail(detail.label().value())"
+          (click)="removeDetail($index)"
+        >
+          <app-icon name="close" />
+        </button>
+      </div>
+    }
+    <datalist id="detail-labels">
+      @for (label of detailLabels(); track label) {
+        <option [value]="label"></option>
+      }
+    </datalist>
+    @if (canAddDetail()) {
+      <button type="button" class="button button--secondary" (click)="addDetail()">
+        <app-icon name="add" />
+        {{ t().log.addDetail }}
+      </button>
+    }
+  </section>
+
+  @if (isSaved()) {
+    <button type="button" class="text-button text-button--danger" (click)="remove()">
+      <app-icon name="delete" />
+      {{ t().log.deleteEntry }}
+    </button>
+  }
+
+  <div class="action-bar">
+    <div class="action-bar-row">
+      <button type="button" class="button button--primary done" (click)="done()">
+        {{ t().common.done }}
+      </button>
+    </div>
+  </div>
+</main>

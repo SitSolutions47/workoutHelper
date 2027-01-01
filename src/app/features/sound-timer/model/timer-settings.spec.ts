@@ -10,8 +10,11 @@ import {
   intervalFits,
   intervalOptions,
   parseTimerSettings,
+  playsCallouts,
   sameTimerSettings,
   timerSettingsSchema,
+  usedSoundIds,
+  withoutSound,
   workoutDuration,
 } from './timer-settings';
 
@@ -35,7 +38,7 @@ describe('sameTimerSettings', () => {
       false,
     );
     expect(sameTimerSettings(DEFAULT_TIMER_SETTINGS, { ...copy, intervalSeconds: 60 })).toBe(false);
-    expect(sameTimerSettings(DEFAULT_TIMER_SETTINGS, { ...copy, calloutsEnabled: false })).toBe(
+    expect(sameTimerSettings(DEFAULT_TIMER_SETTINGS, { ...copy, calloutsEnabled: true })).toBe(
       false,
     );
     expect(
@@ -73,12 +76,36 @@ describe('timerSettingsSchema', () => {
     expect(settingsForm.intervalSeconds().invalid()).toBe(true);
   });
 
-  it('only requires callout sounds while callouts are on', () => {
-    const off = validate({ ...DEFAULT_TIMER_SETTINGS, calloutsEnabled: false, soundIds: [] });
-    const on = validate({ ...DEFAULT_TIMER_SETTINGS, soundIds: [] });
+  it('accepts callouts without sounds, which just stay silent', () => {
+    const settings = { ...DEFAULT_TIMER_SETTINGS, calloutsEnabled: true, soundIds: [] };
 
-    expect(off().invalid()).toBe(false);
-    expect(on.soundIds().invalid()).toBe(true);
+    expect(validate(settings)().valid()).toBe(true);
+    expect(playsCallouts(settings)).toBe(false);
+    expect(playsCallouts({ ...settings, soundIds: ['numbers.1'] })).toBe(true);
+  });
+});
+
+describe('callouts', () => {
+  it('are off and have no sounds selected by default', () => {
+    expect(DEFAULT_TIMER_SETTINGS.calloutsEnabled).toBe(false);
+    expect(DEFAULT_TIMER_SETTINGS.soundIds).toEqual([]);
+  });
+});
+
+describe('withoutSound', () => {
+  it('removes a deleted sound from the callouts and signals', () => {
+    const settings: TimerSettings = {
+      ...DEFAULT_TIMER_SETTINGS,
+      calloutsEnabled: true,
+      soundIds: ['numbers.1', 'own.a'],
+      signals: { ...DEFAULT_SIGNALS, finish: 'own.a' },
+    };
+
+    const result = withoutSound(settings, 'own.a');
+
+    expect(result.soundIds).toEqual(['numbers.1']);
+    expect(result.signals.finish).not.toBe('own.a');
+    expect(usedSoundIds(result)).not.toContain('own.a');
   });
 });
 

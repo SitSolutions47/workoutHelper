@@ -1,0 +1,80 @@
+@let workoutLink = '/workouts/' + id();
+
+<app-page-header [heading]="heading()" [backLink]="workoutLink" />
+
+<main class="page">
+  <section class="card about" aria-labelledby="step-about-heading">
+    <h2 id="step-about-heading" class="section-heading">{{ t().step.about }}</h2>
+    <label class="field">
+      <span>{{ t().step.titleLabel }}</span>
+      <input
+        class="text-input"
+        type="text"
+        autocomplete="off"
+        enterkeyhint="done"
+        [placeholder]="untitledName()"
+        [formField]="textForm.title"
+      />
+    </label>
+    <div>
+      <app-sound-select
+        purpose="announcement"
+        [stacked]="true"
+        [label]="t().step.announcement"
+        describedBy="step-announcement-hint"
+        [(value)]="announcement"
+      />
+      <p id="step-announcement-hint" class="hint">{{ t().step.announcementHint }}</p>
+    </div>
+    <label class="field">
+      <span>{{ t().step.noteLabel }}</span>
+      <textarea
+        class="text-input"
+        rows="2"
+        [placeholder]="t().step.notePlaceholder"
+        [formField]="textForm.note"
+      ></textarea>
+    </label>
+  </section>
+
+  @if (step()?.kind === 'break') {
+    <section class="card" aria-labelledby="step-timing-heading">
+      <h2 id="step-timing-heading" class="section-heading">{{ t().step.timing }}</h2>
+      <app-stepper
+        [formField]="timingForm.seconds"
+        [label]="t().step.duration"
+        [step]="limits.breakSeconds.step"
+        [format]="formatClock"
+        [valueText]="t().units.duration"
+        (valueChange)="breakChanged($event)"
+      />
+      <app-stepper
+        [formField]="timingForm.countdownSeconds"
+        [label]="t().timer.countdown"
+        [step]="limits.countdownSeconds.step"
+        [format]="t().timer.countdownValue"
+        [valueText]="t().timer.countdownText"
+      />
+    </section>
+  } @else {
+    <app-timer-form [settings]="timerForm" />
+  }
+
+  <div class="button-row">
+    <button type="button" class="text-button" [disabled]="isFull()" (click)="duplicate()">
+      <app-icon name="copy" />
+      {{ t().common.duplicate }}
+    </button>
+    <button type="button" class="text-button text-button--danger" (click)="remove()">
+      <app-icon name="delete" />
+      {{ t().common.delete }}
+    </button>
+  </div>
+
+  <div class="action-bar">
+    <div class="action-bar-row">
+      <p class="action-bar-total">{{ t().workouts.total(duration()) }}</p>
+      <a class="button button--primary" [routerLink]="workoutLink">{{ t().common.done }}</a>
+    </div>
+  </div>
+</main>

@@ -1,10 +1,17 @@
-import { Component, input, model, output } from '@angular/core';
+import { Component, computed, input, model, output } from '@angular/core';
 import { FormValueControl } from '@angular/forms/signals';
 import { Icon } from '../icon/icon';
 
 export interface SelectOption<T> {
   readonly value: T;
   readonly label: string;
+  /** Heading this option is listed under; options of a group must follow each other. */
+  readonly group?: string;
+}
+
+interface OptionSection<T> {
+  readonly label: string | undefined;
+  readonly options: { readonly index: number; readonly option: SelectOption<T> }[];
 }
 
 let nextId = 0;
@@ -28,8 +35,22 @@ let nextId = 0;
         (change)="select($event)"
         (blur)="touch.emit()"
       >
-        @for (option of options(); track $index) {
-          <option [value]="$index" [selected]="option.value === value()">{{ option.label }}</option>
+        @for (section of sections(); track $index) {
+          @if (section.label) {
+            <optgroup [label]="section.label">
+              @for (item of section.options; track item.index) {
+                <option [value]="item.index" [selected]="item.option.value === value()">
+                  {{ item.option.label }}
+                </option>
+              }
+            </optgroup>
+          } @else {
+            @for (item of section.options; track item.index) {
+              <option [value]="item.index" [selected]="item.option.value === value()">
+                {{ item.option.label }}
+              </option>
+            }
+          }
         }
       </select>
       <app-icon class="chevron" name="expand-more" />
@@ -54,6 +75,8 @@ let nextId = 0;
     .label {
       flex: 1;
       min-width: 0;
+      overflow-wrap: anywhere;
+      hyphens: auto;
     }
     .control {
       position: relative;
@@ -96,6 +119,18 @@ let nextId = 0;
       transform: translateY(-50%);
       pointer-events: none;
     }
+    // Inside a narrow container, label and select don't fit beside each other.
+    @container (max-width: 17rem) {
+      :host {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.25rem;
+        padding: 0.25rem 0;
+      }
+      .control {
+        max-width: none;
+      }
+    }
   `,
 })
 export class SelectField<T> implements FormValueControl<T> {
@@ -110,6 +145,19 @@ export class SelectField<T> implements FormValueControl<T> {
   readonly stacked = input(false);
   /** Id of an element that describes the select, such as an error message. */
   readonly describedBy = input<string>();
+
+  protected readonly sections = computed(() => {
+    const sections: OptionSection<T>[] = [];
+    this.options().forEach((option, index) => {
+      let section = sections.at(-1);
+      if (!section || section.label !== option.group) {
+        section = { label: option.group, options: [] };
+        sections.push(section);
+      }
+      section.options.push({ index, option });
+    });
+    return sections;
+  });
 
   protected readonly id = `select-field-${nextId++}`;
 

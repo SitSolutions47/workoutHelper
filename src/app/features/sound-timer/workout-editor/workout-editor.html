@@ -1,0 +1,139 @@
+<app-page-header [heading]="workout()?.name ?? ''" backLink="/workouts">
+  @if (steps().length > 0) {
+    <button
+      type="button"
+      class="icon-button"
+      [attr.aria-label]="t().common.share"
+      (click)="share()"
+    >
+      <app-icon name="share" />
+    </button>
+  }
+</app-page-header>
+
+<main class="page">
+  @if (segments().length > 0) {
+    <app-workout-timeline class="overview" [segments]="segments()" [legend]="true" />
+  }
+
+  <section aria-labelledby="parts-heading">
+    <h2 id="parts-heading" class="section-heading parts-heading">
+      {{ t().workouts.partsHeading }}
+    </h2>
+    @if (steps().length > 0) {
+      <ol class="list" role="list">
+        @for (item of steps(); track item.step.id) {
+          <li class="entry step" [class.step--break]="item.step.kind === 'break'">
+            <a class="entry-main" [routerLink]="['/workouts', id(), 'steps', item.step.id]">
+              <span class="entry-title">{{ item.title }}</span>
+              <span class="entry-meta">{{ item.summary }}</span>
+              @if (item.step.note) {
+                <span class="entry-text step-note">{{ item.step.note }}</span>
+              }
+              @if (item.segments) {
+                <app-workout-timeline [segments]="item.segments" />
+              }
+            </a>
+            <div class="move">
+              <button
+                type="button"
+                class="icon-button"
+                [attr.data-step]="item.step.id"
+                [attr.aria-label]="t().workouts.moveUp(item.title)"
+                [disabled]="$first"
+                (click)="move(item.step, item.title, -1)"
+              >
+                <app-icon name="arrow-up" />
+              </button>
+              <button
+                type="button"
+                class="icon-button"
+                [attr.data-step]="item.step.id"
+                [attr.aria-label]="t().workouts.moveDown(item.title)"
+                [disabled]="$last"
+                (click)="move(item.step, item.title, 1)"
+              >
+                <app-icon name="arrow-down" />
+              </button>
+            </div>
+          </li>
+        }
+      </ol>
+    } @else {
+      <p class="hint">{{ t().workouts.noParts }}</p>
+    }
+    <p class="visually-hidden" role="status">{{ moveMessage() }}</p>
+
+    @if (isFull()) {
+      <p class="hint full">{{ t().workouts.full }}</p>
+    } @else {
+      <div class="button-row add">
+        <button type="button" class="button button--secondary" (click)="addTimer()">
+          <app-icon name="add" />
+          {{ t().workouts.addTimer }}
+        </button>
+        <button type="button" class="button button--secondary" (click)="addBreak()">
+          <app-icon name="add" />
+          {{ t().workouts.addBreak }}
+        </button>
+        @if (hasFavorites()) {
+          <button type="button" class="button button--secondary" (click)="favoritePicker.open()">
+            <app-icon name="star-outline" />
+            {{ t().workouts.addFavorite }}
+          </button>
+        }
+      </div>
+    }
+  </section>
+
+  <section class="card details" [attr.aria-label]="t().workouts.nameLabel">
+    <label class="field">
+      <span>{{ t().workouts.nameLabel }}</span>
+      <input
+        class="text-input"
+        type="text"
+        autocomplete="off"
+        enterkeyhint="done"
+        [formField]="detailsForm.name"
+        [attr.aria-invalid]="detailsForm.name().invalid()"
+        [attr.aria-describedby]="detailsForm.name().invalid() ? 'workout-name-error' : null"
+      />
+      @if (detailsForm.name().invalid()) {
+        <span id="workout-name-error" class="error-text">{{ t().presets.nameRequired }}</span>
+      }
+    </label>
+    <label class="field">
+      <span>{{ t().workouts.descriptionLabel }}</span>
+      <textarea class="text-input" rows="2" [formField]="detailsForm.description"></textarea>
+    </label>
+  </section>
+
+  <div class="button-row">
+    <button type="button" class="text-button" (click)="duplicate()">
+      <app-icon name="copy" />
+      {{ t().workouts.duplicateWorkout }}
+    </button>
+    <button type="button" class="text-button text-button--danger" (click)="remove()">
+      <app-icon name="delete" />
+      {{ t().workouts.deleteWorkout }}
+    </button>
+  </div>
+
+  <div class="action-bar">
+    <div class="action-bar-row">
+      <p class="action-bar-total">{{ t().workouts.total(duration()) }}</p>
+      <button
+        type="button"
+        class="button button--primary start"
+        [disabled]="steps().length === 0"
+        (click)="start()"
+      >
+        <app-icon name="play" />
+        {{ t().workouts.start }}
+      </button>
+    </div>
+  </div>
+</main>
+
+<app-favorite-picker #favoritePicker (picked)="addFavorite($event)" />
+<app-share-dialog />

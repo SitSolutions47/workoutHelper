@@ -1,19 +1,33 @@
 <main class="layout">
   <header class="phase">
+    @if (isWorkout()) {
+      <!-- Progress through the workout, also stated in the text below. -->
+      <div class="parts" aria-hidden="true">
+        @for (part of parts(); track $index) {
+          <span class="part part--{{ part.state }}" [style.flex-grow]="part.seconds"></span>
+        }
+      </div>
+      <p class="part-title">{{ partTitle() || partPosition() }}</p>
+    }
     <h1 class="phase-title" tabindex="-1">{{ heading() }}</h1>
     <p class="phase-detail">{{ detail() }}</p>
   </header>
   <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
 
-  <!-- Round progress, also stated in the detail text above. -->
-  <div class="round-dots" aria-hidden="true">
-    @for (dot of roundDots(); track $index) {
-      <span class="round-dot round-dot--{{ dot }}"></span>
-    }
-  </div>
-
   <div class="clock-area">
-    <div class="clock" role="timer" [class.clock--countdown]="countdown() !== undefined">
+    @if (roundMarks().length > 1) {
+      <div class="rounds" aria-hidden="true">
+        @for (mark of roundMarks(); track $index) {
+          <span class="round round--{{ mark }}"></span>
+        }
+      </div>
+    }
+    <div
+      class="clock"
+      role="timer"
+      [class.clock--countdown]="countdown() !== undefined"
+      [style.--characters]="clock().length"
+    >
       <!-- Re-created every second, so the countdown pulse restarts with each number. -->
       @for (value of [clock()]; track value) {
         <span class="clock-value">{{ value }}</span>
@@ -25,27 +39,40 @@
         <span class="progress-mark" [style.left.%]="mark"></span>
       }
     </div>
-    <p class="next-switch">{{ nextSwitch() }}</p>
-    <p class="total">{{ t().run.totalRemaining(totalRemaining()) }}</p>
+    <div class="facts">
+      <p>{{ t().run.totalRemaining(totalRemaining()) }}</p>
+      <p class="next">{{ nextSwitch() }}</p>
+    </div>
+    @if (isWorkout() && status() !== 'finished') {
+      <div class="facts">
+        <p>{{ partPosition() }}</p>
+        <p class="next">{{ nextPart() }}</p>
+      </div>
+    }
   </div>
 
   @for (index of switchFlash(); track index) {
     <div class="switch-flash" aria-hidden="true"></div>
   }
 
-  <!-- Visual echo of the audio callout; hidden from screen readers, who already hear it. -->
-  <div class="callout" aria-hidden="true">
-    @if (callout(); as current) {
-      <!-- Tracking by time re-creates the element per callout, restarting its pop animation. -->
-      @for (item of [current]; track item.at) {
-        <span class="callout-label">
-          @if (item.swatch) {
-            <span class="callout-swatch" [style.background-color]="item.swatch"></span>
-          }
-          {{ item.label }}
-        </span>
-      }
+  <div class="middle">
+    @if (session.part()?.note && status() !== 'finished') {
+      <p class="note">{{ session.part()?.note }}</p>
     }
+    <!-- Visual echo of the audio callout; hidden from screen readers, who already hear it. -->
+    <div class="callout" aria-hidden="true">
+      @if (callout(); as current) {
+        <!-- Tracking by time re-creates the element per callout, restarting its pop animation. -->
+        @for (item of [current]; track item.at) {
+          <span class="callout-label" [class.callout-label--long]="item.isLong">
+            @if (item.swatch) {
+              <span class="callout-swatch" [style.background-color]="item.swatch"></span>
+            }
+            {{ item.label }}
+          </span>
+        }
+      }
+    </div>
   </div>
 
   <div class="controls">
@@ -54,18 +81,44 @@
         <p class="loading">{{ t().run.loading }}</p>
       }
       @case ('finished') {
-        <button
-          #againButton
-          type="button"
-          class="run-button run-button--primary"
-          (click)="session.restart()"
-        >
-          <app-icon name="replay" />
-          {{ t().run.again }}
-        </button>
-        <button type="button" class="run-button" (click)="leave()">{{ t().run.adjust }}</button>
+        @if (session.logEntry(); as entry) {
+          <a class="run-button" [routerLink]="['/log', entry.id]" replaceUrl>
+            <app-icon name="note" />
+            {{ t().run.addNote }}
+          </a>
+        }
+        <div class="secondary-controls">
+          <button type="button" class="run-button" (click)="leave()">{{ t().run.back }}</button>
+          <button
+            #againButton
+            type="button"
+            class="run-button run-button--primary"
+            (click)="session.restart()"
+          >
+            <app-icon name="replay" />
+            {{ t().run.again }}
+          </button>
+        </div>
       }
       @default {
+        <div class="secondary-controls">
+          <!-- Only offered while paused, so a stray tap can't end a round. -->
+          @if (status() === 'paused') {
+            <button type="button" class="run-button" (click)="leave()">
+              <app-icon name="stop" />
+              {{ t().run.stop }}
+            </button>
+          }
+          <button type="button" class="run-button" (click)="session.skipPhase()">
+            <app-icon name="skip-next" />
+            {{ t().run.skip }}
+          </button>
+          @if (session.nextPart()) {
+            <button type="button" class="run-button" (click)="session.skipPart()">
+              {{ t().run.skipPart }}
+            </button>
+          }
+        </div>
         <button
           type="button"
           class="run-button run-button--primary"
@@ -79,19 +132,6 @@
             {{ t().run.pause }}
           }
         </button>
-        <div class="secondary-controls">
-          <button type="button" class="run-button" (click)="session.skipPhase()">
-            <app-icon name="skip-next" />
-            {{ t().run.skip }}
-          </button>
-          <!-- Only offered while paused, so a stray tap can't end a round. -->
-          @if (status() === 'paused') {
-            <button type="button" class="run-button" (click)="leave()">
-              <app-icon name="stop" />
-              {{ t().run.stop }}
-            </button>
-          }
-        </div>
       }
     }
   </div>

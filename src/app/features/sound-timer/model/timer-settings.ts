@@ -1,10 +1,9 @@
 import { max, min, schema, validate } from '@angular/forms/signals';
 import {
-  NO_SOUND,
   ROUND_END_SOUND,
   ROUND_START_SOUND,
-  SIGNAL_SOUNDS,
   SPOKEN_COUNTDOWN,
+  isSignalId,
   sortCalloutIds,
 } from '../sounds/sound-catalog';
 
@@ -12,7 +11,7 @@ export const SIGNAL_EVENTS = ['roundStart', 'interval', 'countdown', 'roundEnd',
 
 export type SignalEvent = (typeof SIGNAL_EVENTS)[number];
 
-/** Sound id per timer event, or {@link NO_SOUND}. The countdown may also be {@link SPOKEN_COUNTDOWN}. */
+/** Sound id per timer event, or `NO_SOUND`. The countdown may also be {@link SPOKEN_COUNTDOWN}. */
 export type SignalSounds = Record<SignalEvent, string>;
 
 export interface TimerSettings {
@@ -66,11 +65,10 @@ export const DEFAULT_TIMER_SETTINGS: TimerSettings = {
   breakSeconds: 60,
   intervalSeconds: 0,
   countdownSeconds: 3,
-  calloutsEnabled: true,
+  calloutsEnabled: false,
   minGapSeconds: 5,
   maxGapSeconds: 10,
-  // Punch numbers 1–6 are the most common boxing callouts.
-  soundIds: ['numbers.1', 'numbers.2', 'numbers.3', 'numbers.4', 'numbers.5', 'numbers.6'],
+  soundIds: [],
   signals: DEFAULT_SIGNALS,
 };
 
@@ -93,9 +91,6 @@ export const timerSettingsSchema = schema<TimerSettings>((path) => {
   max(path.minGapSeconds, ({ valueOf }) => valueOf(path.maxGapSeconds));
   min(path.maxGapSeconds, ({ valueOf }) => valueOf(path.minGapSeconds));
   max(path.maxGapSeconds, TIMER_LIMITS.gapSeconds.max);
-  validate(path.soundIds, ({ value, valueOf }) =>
-    valueOf(path.calloutsEnabled) && value().length === 0 ? { kind: 'noSounds' } : undefined,
-  );
 });
 
 /** Whether a round of `workSeconds` splits into whole intervals of `intervalSeconds` (0 is off). */
@@ -150,10 +145,28 @@ export function copyTimerSettings(settings: TimerSettings): TimerSettings {
   return { ...settings, soundIds: [...settings.soundIds], signals: { ...settings.signals } };
 }
 
-/** Sounds each signal event may use. */
-export function signalChoices(event: SignalEvent): string[] {
-  const choices = [NO_SOUND, ...SIGNAL_SOUNDS.map((sound) => sound.id)];
-  return event === 'countdown' ? [SPOKEN_COUNTDOWN, ...choices] : choices;
+/** Whether callouts will be heard: switching them on alone does nothing until sounds are picked. */
+export function playsCallouts(settings: TimerSettings): boolean {
+  return settings.calloutsEnabled && settings.soundIds.length > 0;
+}
+
+/** Every sound the settings refer to, including special choices such as `NO_SOUND`. */
+export function usedSoundIds(settings: TimerSettings): string[] {
+  return [...settings.soundIds, ...SIGNAL_EVENTS.map((event) => settings.signals[event])];
+}
+
+/** The settings without a sound that was deleted; its signals fall back to the default ones. */
+export function withoutSound(settings: TimerSettings, soundId: string): TimerSettings {
+  if (!usedSoundIds(settings).includes(soundId)) {
+    return settings;
+  }
+  const signals = { ...settings.signals };
+  for (const event of SIGNAL_EVENTS) {
+    if (signals[event] === soundId) {
+      signals[event] = DEFAULT_SIGNALS[event];
+    }
+  }
+  return { ...settings, soundIds: settings.soundIds.filter((id) => id !== soundId), signals };
 }
 
 /**
@@ -234,7 +247,10 @@ function parseSignals(value: unknown): SignalSounds {
   const signals = { ...LEGACY_SETTINGS.signals };
   for (const event of SIGNAL_EVENTS) {
     const id = record[event];
-    if (typeof id === 'string' && signalChoices(event).includes(id)) {
+    if (
+      typeof id === 'string' &&
+      (isSignalId(id) || (event === 'countdown' && id === SPOKEN_COUNTDOWN))
+    ) {
       signals[event] = id;
     }
   }

@@ -3,10 +3,8 @@
 <main class="page">
   <section aria-labelledby="favorites-heading">
     <div class="section-header">
-      <h2 #favoritesHeading id="favorites-heading" class="section-heading" tabindex="-1">
-        {{ t().presets.favorites }}
-      </h2>
-      <button type="button" class="text-button add-group" (click)="createGroup()">
+      <h2 id="favorites-heading" class="section-heading">{{ t().presets.favorites }}</h2>
+      <button type="button" class="text-button" (click)="createGroup()">
         <app-icon name="create-new-folder" />
         {{ t().presets.addGroup }}
       </button>
@@ -17,7 +15,6 @@
         <div class="group">
           @if (section.heading) {
             <div class="group-header">
-              <app-icon class="group-icon" name="folder" />
               <h3 class="group-title">{{ section.heading }}</h3>
               @if (section.group; as group) {
                 <button
@@ -42,19 +39,24 @@
           @if (section.favorites.length > 0) {
             <ul class="list" role="list">
               @for (item of section.favorites; track item.favorite.id) {
-                <li class="item card">
-                  <button type="button" class="item-main" (click)="apply(item.favorite.settings)">
-                    <span class="item-title" [style.font-size.rem]="item.titleSize">
-                      {{ item.favorite.name }}
-                    </span>
+                <li class="entry entry--stacked">
+                  <button type="button" class="entry-main" (click)="apply(item.favorite.settings)">
+                    <span class="entry-title">{{ item.favorite.name }}</span>
                     @if (item.favorite.description) {
-                      <span class="item-description" [style.font-size.rem]="item.descriptionSize">
-                        {{ item.favorite.description }}
-                      </span>
+                      <span class="entry-text">{{ item.favorite.description }}</span>
                     }
-                    <span class="item-summary">{{ item.summary }}</span>
+                    <span class="entry-meta">{{ item.summary }}</span>
+                    <app-workout-timeline [segments]="item.segments" />
                   </button>
-                  <div class="item-actions">
+                  <div class="entry-actions">
+                    <button
+                      type="button"
+                      class="icon-button"
+                      [attr.aria-label]="t().presets.share(item.favorite.name)"
+                      (click)="share(item.favorite)"
+                    >
+                      <app-icon name="share" />
+                    </button>
                     <button
                       type="button"
                       class="icon-button"
@@ -86,14 +88,16 @@
   </section>
 
   <section aria-labelledby="history-heading">
-    <h2 id="history-heading" class="section-heading">{{ t().presets.history }}</h2>
+    <div class="section-header">
+      <h2 id="history-heading" class="section-heading">{{ t().presets.history }}</h2>
+    </div>
     @if (history().length > 0) {
       <ul class="list" role="list">
         @for (item of history(); track item.entry.id) {
-          <li class="item card">
-            <button type="button" class="item-main" (click)="apply(item.entry.settings)">
-              <span class="item-title">{{ item.usedAt }}</span>
-              <span class="item-summary">{{ item.summary }}</span>
+          <li class="entry">
+            <button type="button" class="entry-main" (click)="apply(item.entry.settings)">
+              <span class="entry-date">{{ item.usedAt }}</span>
+              <span class="entry-meta">{{ item.summary }}</span>
             </button>
           </li>
         }
@@ -102,26 +106,8 @@
       <p class="hint empty">{{ t().presets.noHistory }}</p>
     }
   </section>
-
-  <div class="toast-region" role="status">
-    @if (removal()) {
-      <div class="toast">
-        <span class="toast-text">{{ removalMessage() }}</span>
-        <button #undoButton type="button" class="text-button toast-action" (click)="undo()">
-          {{ t().common.undo }}
-        </button>
-        <button
-          type="button"
-          class="icon-button"
-          [attr.aria-label]="t().common.dismiss"
-          (click)="dismissUndo()"
-        >
-          <app-icon name="close" />
-        </button>
-      </div>
-    }
-  </div>
 </main>
 
 <app-favorite-dialog (saved)="saveFavorite($event)" />
-<app-group-dialog (saved)="saveGroup($event)" />
+<app-name-dialog [maxLength]="limits.groupName" (saved)="saveGroup($event)" />
+<app-share-dialog />

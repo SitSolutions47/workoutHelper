@@ -15,7 +15,7 @@ import { Icon } from '../icon/icon';
         </a>
       }
       <!-- Focused after navigation so screen readers announce the new page. -->
-      <h1 class="title" tabindex="-1" [class.title--inset]="!backLink()">{{ heading() }}</h1>
+      <h1 class="title" tabindex="-1" [class.title--main]="!backLink()">{{ heading() }}</h1>
       <div class="actions">
         <ng-content />
       </div>
@@ -35,21 +35,27 @@ import { Icon } from '../icon/icon';
       align-items: center;
       gap: 0.25rem;
       max-width: 40rem;
-      min-height: 3.5rem;
+      min-height: 3.75rem;
       margin: 0 auto;
       padding: 0 0.5rem;
     }
     .title {
       flex: 1;
       min-width: 0;
-      font-size: 1.25rem;
-      font-weight: 700;
+      font-family: var(--font-display);
+      font-size: 1.75rem;
+      font-weight: 750;
+      line-height: 1.1;
+      display: -webkit-box;
       overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      overflow-wrap: anywhere;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
     }
-    .title--inset {
+    .title--main {
       padding-left: 0.5rem;
+      font-size: 2.5rem;
+      font-weight: 800;
     }
     .actions {
       display: flex;

@@ -1,0 +1,41 @@
+:host {
+  display: block;
+}
+
+.found,
+.option,
+.scanner {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.found .entry-title {
+  font-size: 2.25rem;
+}
+
+.kind {
+  display: block;
+  color: var(--color-text-muted);
+  font-family: system-ui, sans-serif;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.scan {
+  min-height: 4.5rem;
+  font-size: 1.125rem;
+
+  app-icon {
+    width: 2rem;
+    height: 2rem;
+  }
+}
+
+video {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--radius-small);
+  background: #000000;
+  object-fit: cover;
+}

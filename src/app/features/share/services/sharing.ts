@@ -1,0 +1,126 @@
+import { DOCUMENT, Service, inject } from '@angular/core';
+import { createId } from '../../../core/id/create-id';
+import { OWN_SOUND_LIMITS, SoundLibrary } from '../../sound-timer/services/sound-library';
+import { TimerPresets } from '../../sound-timer/services/timer-presets';
+import { Workouts } from '../../sound-timer/services/workouts';
+import { copyWorkout } from '../../sound-timer/model/workout';
+import {
+  SharedItem,
+  SharedPackage,
+  SharedSound,
+  UnpackResult,
+  itemName,
+  ownSoundIds,
+  pack,
+  replaceOwnSounds,
+  unpack,
+} from '../model/shared-item';
+import {
+  SHARE_PARAMETER,
+  dataFromLink,
+  decodeFromLink,
+  encodeForLink,
+  fromBase64,
+  toBase64,
+} from '../model/share-link';
+
+/** More would be far beyond any file this app writes. */
+const MAX_FILE_BYTES = 100 * 1024 * 1024;
+
+/** Turns timers and workouts into links and files for other devices, and back. */
+@Service()
+export class Sharing {
+  private readonly document = inject(DOCUMENT);
+  private readonly library = inject(SoundLibrary);
+  private readonly presets = inject(TimerPresets);
+  private readonly workouts = inject(Workouts);
+
+  /** A link that opens the item in this app. Own sounds are too large for it. */
+  async createLink(item: SharedItem): Promise<string> {
+    const data = await encodeForLink(pack({ item, sounds: [] }));
+    // The start page is the only address that works without a server-side fallback.
+    return `${this.document.baseURI.split('#')[0]}#${SHARE_PARAMETER}${data}`;
+  }
+
+  /** A file with the item and the own sounds it uses. */
+  async createFile(item: SharedItem): Promise<File> {
+    const sounds: SharedSound[] = [];
+    for (const id of ownSoundIds(item)) {
+      const sound = this.library.find(id);
+      const data = await this.library.readAudio(id);
+      if (sound?.kind === 'own' && data) {
+        sounds.push({
+          id,
+          label: sound.label.de,
+          seconds: sound.seconds,
+          data: toBase64(new Uint8Array(data)),
+        });
+      }
+    }
+    const name =
+      itemName(item)
+        .replace(/[^\p{L}\p{N} _-]/gu, '')
+        .trim() || 'Timer';
+    // Plain text, since browsers only let apps share common file types.
+    return new File([JSON.stringify(pack({ item, sounds }))], `${name}.txt`, {
+      type: 'text/plain',
+    });
+  }
+
+  async readLink(link: string): Promise<UnpackResult> {
+    const data = dataFromLink(link);
+    try {
+      return data ? unpack(await decodeFromLink(data)) : 'invalid';
+    } catch {
+      return 'invalid';
+    }
+  }
+
+  async readFile(file: File): Promise<UnpackResult> {
+    if (file.size > MAX_FILE_BYTES) {
+      return 'invalid';
+    }
+    const text = await file.text();
+    try {
+      return unpack(JSON.parse(text));
+    } catch {
+      // Some apps send a shared link as a text file.
+      return this.readLink(text);
+    }
+  }
+
+  /**
+   * Adds a received item to the favorites or workouts. Returns where it can be found, and whether
+   * all of its sounds could be stored.
+   */
+  async add({
+    item,
+    sounds,
+  }: SharedPackage): Promise<{ readonly path: readonly string[]; readonly soundsSaved: boolean }> {
+    const newIds = new Map<string, string>();
+    const used = new Set(ownSoundIds(item));
+    const wanted = sounds.filter((sound) => used.has(sound.id));
+    for (const sound of wanted) {
+      try {
+        if (!this.library.isFull()) {
+          const added = await this.library.add(sound.label, {
+            data: fromBase64(sound.data).buffer,
+            seconds: Math.min(sound.seconds, OWN_SOUND_LIMITS.seconds),
+          });
+          newIds.set(sound.id, added.id);
+        }
+      } catch {
+        // No space or damaged data: the item still works without this sound.
+      }
+    }
+    const added = replaceOwnSounds(item, newIds);
+    const soundsSaved = newIds.size === wanted.length;
+    if (added.kind === 'timer') {
+      this.presets.addFavorite(added.name, added.settings, { description: added.description });
+      return { path: ['/'], soundsSaved };
+    }
+    const workout = copyWorkout({ ...added.workout, id: createId() });
+    this.workouts.add(workout);
+    return { path: ['/workouts', workout.id], soundsSaved };
+  }
+}
