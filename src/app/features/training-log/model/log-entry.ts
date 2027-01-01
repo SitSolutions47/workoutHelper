@@ -1,4 +1,5 @@
 import { asNumber, asRecord, asText, parseList } from '../../../core/storage/parse';
+import { RoundPunches, parseRoundPunches } from '../../punch-counter/model/punches';
 
 export const LOG_LIMITS = {
   title: 60,
@@ -37,6 +38,8 @@ export interface LogEntry {
   /** Undefined when the user didn't rate it. */
   readonly effort?: Effort;
   readonly details: readonly LogDetail[];
+  /** Hits in each round, if they were counted. */
+  readonly punches?: readonly RoundPunches[];
 }
 
 export interface LogTotals {
@@ -113,6 +116,7 @@ export function parseLogEntry(value: unknown): LogEntry | undefined {
     note: asText(record['note'], LOG_LIMITS.note),
     effort: EFFORTS.find((effort) => effort === record['effort']),
     details: parseList(record['details'], parseDetail).slice(0, LOG_LIMITS.details),
+    ...(record['punches'] ? { punches: parseList(record['punches'], parseRoundPunches) } : {}),
   };
 }
 

@@ -82,6 +82,19 @@ Bluetooth presenters, media remotes, page turners and keyboards start, pause, sk
 other button can be assigned by pressing it. Headset buttons work while the app plays own music, or
 after turning them on in the settings.
 
+### Punch counter
+
+The microphone counts the hits on a heavy bag or on pads in every round; the log then shows number and
+pace per round. How loud a hit has to be depends on the place, so a test page measures the surroundings
+and some hits and sets the sensitivity. Nothing is recorded. Voice control needs the microphone for
+itself, so the counter pauses while it listens.
+
+### Reaction test
+
+Five attempts to tap the screen or hit the bag as fast as possible after a signal that comes at a random
+moment. Average and best time are kept to show the progress. Times of hits include the delay of the
+microphone, so they only compare with each other.
+
 ### Backup
 
 Everything lives on the device only. The settings lead to a page that saves all of it — favorites,
@@ -170,6 +183,9 @@ src/app/
       stations-editor/  the stations of a circuit
       sounds/      the sound catalog
     training-log/ the log and its entries
+    punch-counter/ finds hits in what the microphone hears (`hit-detector.ts`, fed by the audio
+                 worklet `public/hit-levels.js`), counts them per round, test page, chart
+    reaction-test/ the test, its history and trend
     share/       QR codes, files and links for timers and workouts
     active-listener/ the voice-controlled timer and stopwatch
       services/    the clock (countdown, break, stopwatch with rounds)

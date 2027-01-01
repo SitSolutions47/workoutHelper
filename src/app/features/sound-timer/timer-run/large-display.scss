@@ -70,6 +70,10 @@
     &:has(.facts + .facts) {
       --fact-lines: 2;
     }
+
+    &:has(.facts + .facts + .facts) {
+      --fact-lines: 3;
+    }
   }
 
   // Fills what the strip, the bar and the facts leave.

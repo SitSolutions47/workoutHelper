@@ -258,6 +258,7 @@ export class Settings {
     return [
       { link: '/sounds', icon: 'sound-wave', ...t.ownSounds },
       { link: '/music', icon: 'music', ...t.music },
+      { link: '/punches', icon: 'boxing-glove', ...t.punches },
       { link: '/remote', icon: 'remote', ...t.remote },
     ] as const;
   });

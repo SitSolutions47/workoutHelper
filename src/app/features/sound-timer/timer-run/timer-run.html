@@ -57,6 +57,9 @@
       <p>{{ t().run.totalRemaining(totalRemaining()) }}</p>
       <p class="next">{{ nextSwitch() }}</p>
     </div>
+    @if (punches.isOn() && status() !== 'finished') {
+      <app-punch-count class="facts" />
+    }
     @if (isWorkout() && status() !== 'finished') {
       <div class="facts">
         <p>{{ partPosition() }}</p>

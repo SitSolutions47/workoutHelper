@@ -1,0 +1,76 @@
+<app-page-header [heading]="t().punches.heading" backLink="/settings" />
+
+<main class="page">
+  <p class="hint">{{ t().punches.intro }}</p>
+
+  <section class="card">
+    <label class="toggle-row">
+      <span>{{ t().punches.during }}</span>
+      <input
+        #isOn
+        type="checkbox"
+        role="switch"
+        class="switch"
+        aria-describedby="punches-hint"
+        [checked]="settings.isOn()"
+        (change)="settings.isOn.set(isOn.checked)"
+      />
+    </label>
+    <p id="punches-hint" class="hint">{{ t().punches.duringHint }}</p>
+  </section>
+
+  <section class="card stack" aria-labelledby="try-heading">
+    <h2 id="try-heading" class="section-heading">{{ t().punches.try }}</h2>
+    <p class="hint">{{ t().punches.tryHint }}</p>
+
+    @if (isListening()) {
+      <p class="count" role="status">
+        <span class="count-value">{{ count() }}</span>
+        {{ t().punches.hits(count()) }}
+      </p>
+      <div class="meter" aria-hidden="true">
+        <div class="meter-fill" [style.transform]="levelTransform()"></div>
+        <span class="meter-mark" [style.left.%]="threshold()"></span>
+      </div>
+      <p class="hint">{{ t().punches.meterHint }}</p>
+    }
+
+    <app-stepper
+      [label]="t().punches.sensitivity"
+      [value]="settings.sensitivity()"
+      (valueChange)="settings.sensitivity.set($event)"
+      [min]="limits.min"
+      [max]="limits.max"
+      [step]="limits.step"
+    />
+
+    <p class="calibration" role="status" [class.calibration--now]="isCalibrating()">
+      @if (calibration(); as step) {
+        {{ t().punches.calibration[step] }}
+      }
+    </p>
+    @switch (listener.status()) {
+      @case ('denied') {
+        <p class="error-text" role="alert">{{ t().listener.errors.denied }}</p>
+      }
+      @case ('unsupported') {
+        <p class="error-text" role="alert">{{ t().punches.unsupported }}</p>
+      }
+    }
+
+    <div class="button-row">
+      <button
+        type="button"
+        class="button button--primary"
+        [disabled]="isCalibrating()"
+        (click)="calibrate()"
+      >
+        {{ t().punches.calibrate }}
+      </button>
+      <button type="button" class="button button--secondary" (click)="toggle()">
+        <app-icon [name]="isListening() ? 'stop' : 'mic'" />
+        {{ isListening() ? t().punches.stop : t().punches.start }}
+      </button>
+    </div>
+  </section>
+</main>

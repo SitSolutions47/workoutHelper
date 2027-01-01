@@ -16,6 +16,9 @@ import { Toaster } from '../../../core/toast/toaster';
 import { Icon } from '../../../shared/icon/icon';
 import { MusicBar } from '../../music/music-bar/music-bar';
 import { MusicLibrary } from '../../music/services/music-library';
+import { PunchCount } from '../../punch-counter/punch-count/punch-count';
+import { pace, totalPunches } from '../../punch-counter/model/punches';
+import { TrainingPunches } from '../../punch-counter/services/training-punches';
 import { RemoteAction } from '../../remote/model/remote-keys';
 import { RemoteControl } from '../../remote/services/remote-control';
 import { SessionCommands } from '../../voice-control/services/session-commands';
@@ -27,7 +30,7 @@ import { TimerSession } from '../services/timer-session';
 /** Full-screen view of a running timer or workout. Leaving the page ends the training. */
 @Component({
   selector: 'app-timer-run',
-  imports: [Icon, MusicBar, RouterLink, VoiceToggle],
+  imports: [Icon, MusicBar, PunchCount, RouterLink, VoiceToggle],
   templateUrl: './timer-run.html',
   styleUrls: ['./timer-run.scss', './large-display.scss'],
   host: {
@@ -43,6 +46,7 @@ export class TimerRun {
   private readonly router = inject(Router);
   private readonly toaster = inject(Toaster);
   protected readonly music = inject(MusicLibrary);
+  protected readonly punches = inject(TrainingPunches);
   protected readonly voice = inject(VoiceControl);
   protected readonly session = inject(TimerSession);
   protected readonly display = inject(LargeDisplay);
@@ -103,11 +107,12 @@ export class TimerRun {
     const phase = this.session.phase();
     if (this.status() === 'finished') {
       const laps = this.session.plan()?.phases[0]?.station?.laps;
-      return this.isWorkout()
+      const outcome = this.isWorkout()
         ? t.workoutFinished
         : laps !== undefined
           ? t.finishedLaps(laps)
           : t.finishedDetail(rounds);
+      return [outcome, this.punchSummary()].filter(Boolean).join(' ');
     }
     if (!phase || rounds === 0) {
       return '';
@@ -141,6 +146,13 @@ export class TimerRun {
     ]
       .filter(Boolean)
       .join(' · ');
+  });
+
+  private readonly punchSummary = computed(() => {
+    const rounds = this.punches.rounds();
+    const total = totalPunches(rounds);
+    const t = this.t().punches;
+    return total > 0 ? `${total} ${t.hits(total)}, ${t.average(pace(rounds))}.` : '';
   });
 
   /** The workout's parts as a strip, sized by their duration. */

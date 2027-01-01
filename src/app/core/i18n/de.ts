@@ -65,6 +65,8 @@ export const de = {
   pageTitles: {
     plan: 'Wochenplan',
     music: 'Musik',
+    reaction: 'Reaktionstest',
+    punches: 'Schlagzähler',
     remote: 'Fernbedienung & Headset',
     home: 'Timer',
     settings: 'Einstellungen',
@@ -182,6 +184,70 @@ export const de = {
       'Wiedergabe/Pause hält den Timer an, „Nächster Titel“ überspringt. Mit eigener Musik geht das immer. Ohne sie stoppt diese Einstellung beim Start die Musik anderer Apps.',
     limits:
       'Auslöser für Handykameras und Lautstärketasten funktionieren nicht, weil Browser sie nicht weitergeben.',
+  },
+  punches: {
+    heading: 'Schlagzähler',
+    summary: 'Schläge am Sack oder an den Pratzen zählen',
+    intro:
+      'Leg das Handy in die Nähe des Sacks. Die App hört über das Mikrofon, wann du triffst. Es wird nichts aufgenommen oder verschickt.',
+    during: 'In jeder Runde zählen',
+    duringHint:
+      'Anzahl und Tempo jeder Runde stehen danach im Protokoll. Solange die Sprachsteuerung zuhört, wird nicht gezählt.',
+    try: 'Ausprobieren',
+    tryHint:
+      'Stell den Zähler dort ein, wo du trainierst, am besten mit der Musik und den Geräuschen, die sonst auch da sind.',
+    meterHint: 'Ein Schlag zählt, wenn der Balken über die Linie springt.',
+    sensitivity: 'Empfindlichkeit',
+    calibrate: 'Automatisch einstellen',
+    calibration: {
+      quiet: 'Kurz nicht schlagen. Die Umgebung wird gemessen …',
+      hit: 'Jetzt ein paar normale Schläge!',
+      done: 'Fertig eingestellt. Schlag weiter und schau, ob jeder zählt.',
+      failed:
+        'Deine Schläge waren kaum lauter als die Umgebung. Leg das Handy näher an den Sack und versuch es nochmal.',
+    },
+    start: 'Testen',
+    stop: 'Beenden',
+    unsupported: 'Dieser Browser kann hier keine Schläge zählen, oder es gibt kein Mikrofon.',
+    hits: (count: number): string => (count === 1 ? 'Schlag' : 'Schläge'),
+    round: (round: number) => `Runde ${round}`,
+    perMinute: (pace: number) => `${pace}/Min.`,
+    average: (pace: number) => `im Schnitt ${pace} pro Minute`,
+    trend: (percent: number) =>
+      percent === 0
+        ? 'Die letzte Runde war so schnell wie die erste.'
+        : `Die letzte Runde war ${Math.abs(percent)}\u00a0% ${percent > 0 ? 'langsamer' : 'schneller'} als die erste.`,
+    problems: {
+      denied: 'Ohne Mikrofon werden keine Schläge gezählt.',
+      unsupported: 'Schläge können hier nicht gezählt werden.',
+      voice: 'Schläge zählen wieder, wenn die Sprachsteuerung aus ist.',
+    },
+  },
+  reaction: {
+    heading: 'Reaktionstest',
+    summary: 'Wie schnell reagierst du auf ein Signal?',
+    intro: (attempts: number) =>
+      `Warte, bis der Bildschirm die Farbe wechselt und der Ton kommt. Dann so schnell wie möglich reagieren, ${attempts} Mal.`,
+    mode: 'So reagierst du',
+    modes: { tap: 'Bildschirm antippen', hit: 'Auf den Sack schlagen' },
+    hitHint:
+      'Das Mikrofon hört den Schlag. Stell die Empfindlichkeit vorher unter „Schlagzähler“ ein. Die Zeiten enthalten die Verzögerung des Mikrofons, vergleiche sie also nur untereinander.',
+    start: 'Start',
+    again: 'Nochmal',
+    wait: 'Warte …',
+    now: { tap: 'Tippen!', hit: 'Schlag!' },
+    early: 'Zu früh!',
+    attempt: (attempt: number, attempts: number) => `Versuch ${attempt} von ${attempts}`,
+    time: (milliseconds: number) => `${milliseconds}\u00a0ms`,
+    result: 'Ergebnis',
+    average: 'im Schnitt',
+    best: (time: string) => `schnellster Versuch ${time}`,
+    record: 'Dein bester Schnitt bisher!',
+    progress: 'Fortschritt',
+    progressHint: 'Schnitt je Test. Je tiefer die Linie, desto schneller.',
+    when: 'Wann',
+    averageShort: 'Schnitt',
+    bestShort: 'Bester',
   },
   music: {
     heading: 'Musik',

@@ -40,7 +40,7 @@ export class TrainingLog {
   record(
     training: Pick<
       LogEntry,
-      'startedAt' | 'source' | 'title' | 'seconds' | 'rounds' | 'plannedRounds'
+      'startedAt' | 'source' | 'title' | 'seconds' | 'rounds' | 'plannedRounds' | 'punches'
     >,
   ): LogEntry | undefined {
     if (training.seconds < MIN_RECORDED_SECONDS) {

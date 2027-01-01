@@ -132,6 +132,13 @@
     }
   </section>
 
+  @if (punches(); as rounds) {
+    <section class="card stack" aria-labelledby="punches-heading">
+      <h2 id="punches-heading" class="section-heading">{{ t().punches.heading }}</h2>
+      <app-punch-chart [rounds]="rounds" />
+    </section>
+  }
+
   @if (isSaved()) {
     <button type="button" class="text-button text-button--danger" (click)="remove()">
       <app-icon name="delete" />

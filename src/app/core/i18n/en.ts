@@ -58,6 +58,8 @@ export const en: Translations = {
   pageTitles: {
     plan: 'Weekly plan',
     music: 'Music',
+    reaction: 'Reaction test',
+    punches: 'Punch counter',
     remote: 'Remote & headset',
     home: 'Timer',
     settings: 'Settings',
@@ -175,6 +177,70 @@ export const en: Translations = {
       'Play/pause pauses the timer, “next track” skips. With your own music this always works. Without it, this setting stops music from other apps when a training starts.',
     limits:
       'Camera shutter remotes and volume buttons don’t work, because browsers don’t pass them on.',
+  },
+  punches: {
+    heading: 'Punch counter',
+    summary: 'Count punches on the bag or on pads',
+    intro:
+      'Put the phone near the bag. The app listens through the microphone for when you hit it. Nothing is recorded or sent.',
+    during: 'Count in every round',
+    duringHint:
+      'The number and pace of each round are in the log afterwards. Nothing is counted while voice control listens.',
+    try: 'Try it',
+    tryHint:
+      'Set the counter up where you train, ideally with the music and noise that are usually there.',
+    meterHint: 'A punch counts when the bar jumps past the line.',
+    sensitivity: 'Sensitivity',
+    calibrate: 'Set automatically',
+    calibration: {
+      quiet: 'Don’t punch for a moment. Measuring the surroundings …',
+      hit: 'Now throw a few normal punches!',
+      done: 'All set. Keep punching and check that each one counts.',
+      failed:
+        'Your punches were hardly louder than the surroundings. Put the phone closer to the bag and try again.',
+    },
+    start: 'Test',
+    stop: 'Stop',
+    unsupported: 'This browser can’t count punches here, or there is no microphone.',
+    hits: (count) => (count === 1 ? 'punch' : 'punches'),
+    round: (round) => `Round ${round}`,
+    perMinute: (pace) => `${pace}/min`,
+    average: (pace) => `${pace} per minute on average`,
+    trend: (percent) =>
+      percent === 0
+        ? 'The last round was as fast as the first.'
+        : `The last round was ${Math.abs(percent)}% ${percent > 0 ? 'slower' : 'faster'} than the first.`,
+    problems: {
+      denied: 'Without the microphone, no punches are counted.',
+      unsupported: 'Punches can’t be counted here.',
+      voice: 'Punches count again once voice control is off.',
+    },
+  },
+  reaction: {
+    heading: 'Reaction test',
+    summary: 'How fast do you react to a signal?',
+    intro: (attempts) =>
+      `Wait until the screen changes its color and you hear the sound. Then react as fast as you can, ${attempts} times.`,
+    mode: 'How you react',
+    modes: { tap: 'Tap the screen', hit: 'Hit the bag' },
+    hitHint:
+      'The microphone hears the hit. Set the sensitivity under “Punch counter” first. The times include the delay of the microphone, so only compare them with each other.',
+    start: 'Start',
+    again: 'Again',
+    wait: 'Wait …',
+    now: { tap: 'Tap!', hit: 'Hit!' },
+    early: 'Too early!',
+    attempt: (attempt, attempts) => `Attempt ${attempt} of ${attempts}`,
+    time: (milliseconds) => `${milliseconds}\u00a0ms`,
+    result: 'Result',
+    average: 'on average',
+    best: (time) => `fastest attempt ${time}`,
+    record: 'Your best average so far!',
+    progress: 'Progress',
+    progressHint: 'Average of each test. The lower the line, the faster.',
+    when: 'When',
+    averageShort: 'Average',
+    bestShort: 'Best',
   },
   music: {
     heading: 'Music',

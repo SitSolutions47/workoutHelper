@@ -1,0 +1,59 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.count {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+
+.count-value {
+  font-family: var(--font-display);
+  font-size: 4rem;
+  font-weight: 850;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.meter {
+  position: relative;
+  height: 1rem;
+  overflow: hidden;
+  border-radius: 0.25rem;
+  background: var(--color-surface-muted);
+}
+
+.meter-fill {
+  height: 100%;
+  background: var(--color-accent);
+  transform-origin: left;
+}
+
+// A hit has to get past it.
+.meter-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--color-text);
+}
+
+.calibration {
+  font-weight: 600;
+
+  // Kept in the accessibility tree, so the first step is announced.
+  &:empty {
+    margin-top: -0.75rem;
+  }
+}
+
+.calibration--now {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 750;
+  line-height: 1.15;
+}

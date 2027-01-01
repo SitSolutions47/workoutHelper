@@ -1,0 +1,154 @@
+.test {
+  --phase-bg: var(--color-bg);
+  --phase-fg: var(--color-text);
+
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background: var(--phase-bg);
+  color: var(--phase-fg);
+}
+
+// Without any transition: the color is what the time is measured from.
+.test--signal {
+  --phase-bg: var(--phase-work-bg);
+  --phase-fg: var(--phase-work-fg);
+}
+
+.test--early {
+  --phase-bg: var(--phase-prep-bg);
+  --phase-fg: var(--phase-prep-fg);
+}
+
+.field {
+  display: grid;
+  flex: 1;
+  place-content: center;
+  padding: calc(1rem + env(safe-area-inset-top, 0px)) 1.25rem 1rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+
+  &:focus-visible {
+    outline-color: var(--phase-fg);
+    outline-offset: -0.5rem;
+  }
+}
+
+.message {
+  font-family: var(--font-display);
+  font-size: clamp(3rem, 18vw, 8rem);
+  font-weight: 850;
+  line-height: 1;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 1.25rem calc(1rem + env(safe-area-inset-bottom, 0px));
+  font-weight: 600;
+}
+
+.cancel {
+  min-height: 3rem;
+  padding: 0 1.125rem;
+  border: 2px solid var(--phase-fg);
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+
+  &:focus-visible {
+    outline-color: var(--phase-fg);
+  }
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.average {
+  font-family: var(--font-display);
+  font-size: 4rem;
+  font-weight: 850;
+  line-height: 1;
+}
+
+.record {
+  display: block;
+  color: var(--color-accent);
+}
+
+.modes {
+  min-width: 0;
+  margin: 0;
+  border: 0;
+
+  legend {
+    float: left;
+    width: 100%;
+    margin-bottom: 0.5rem;
+    padding: 0;
+
+    & + * {
+      clear: both;
+    }
+  }
+}
+
+.mode {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3rem;
+  cursor: pointer;
+
+  input {
+    width: 1.375rem;
+    height: 1.375rem;
+    margin: 0;
+    accent-color: var(--color-accent);
+  }
+}
+
+.start {
+  min-height: 4rem;
+  font-size: 1.25rem;
+}
+
+.sessions {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+
+  th {
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-align: left;
+  }
+
+  th,
+  td {
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  th:not(:first-child),
+  td:not(:first-child) {
+    text-align: right;
+  }
+
+  tr:last-child td {
+    border-bottom: 0;
+  }
+}

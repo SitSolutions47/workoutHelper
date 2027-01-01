@@ -73,6 +73,7 @@ export class TimerSession {
   readonly lastCallout = this._lastCallout.asReadonly();
   /** The entry this training got in the log, once it's over; undefined when it was too short. */
   readonly logEntry = this._logEntry.asReadonly();
+  private measured: () => Pick<LogEntry, 'punches'> = () => ({});
   readonly phase = computed(() => {
     const plan = this.plan();
     return plan && phaseAt(plan, this._elapsed());
@@ -218,6 +219,11 @@ export class TimerSession {
       this.player.unlock();
       this.resume();
     }
+  }
+
+  /** Asks for what else belongs in the log entry at the moment a training ends. */
+  logAlso(measured: () => Pick<LogEntry, 'punches'>): void {
+    this.measured = measured;
   }
 
   /** Jumps to the next phase. Callouts in the skipped part stay silent; bells at the boundary play. */
@@ -418,6 +424,7 @@ export class TimerSession {
         // Going back repeats rounds.
         rounds: Math.min(this.roundsDone, plannedRounds),
         plannedRounds,
+        ...this.measured(),
       }),
     );
   }

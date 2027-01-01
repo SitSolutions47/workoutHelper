@@ -1,0 +1,107 @@
+@if (isRunning()) {
+  <main class="test test--{{ test.stage() }}">
+    <h1 class="visually-hidden" tabindex="-1">{{ t().reaction.heading }}</h1>
+    <!-- Reacts when it's touched, not when the finger is lifted. -->
+    <button
+      #field
+      type="button"
+      class="field"
+      [attr.aria-describedby]="'reaction-progress'"
+      (pointerdown)="tap($event)"
+      (keydown)="press($event)"
+    >
+      <span class="message" aria-live="assertive">{{ message() }}</span>
+    </button>
+    <div class="bar">
+      <p id="reaction-progress">{{ t().reaction.attempt(test.attempt(), attempts) }}</p>
+      <button type="button" class="cancel" (click)="cancel()">{{ t().common.cancel }}</button>
+    </div>
+  </main>
+} @else {
+  <app-page-header [heading]="t().reaction.heading" backLink="/" />
+
+  <main class="page">
+    @if (result(); as result) {
+      <section class="card stack" aria-labelledby="result-heading" role="status">
+        <h2 id="result-heading" class="section-heading">{{ t().reaction.result }}</h2>
+        <p class="average">{{ result.average }}</p>
+        <p>
+          {{ t().reaction.average }} · {{ t().reaction.best(result.best) }}
+          @if (result.isRecord) {
+            <strong class="record">{{ t().reaction.record }}</strong>
+          }
+        </p>
+        <p class="hint">{{ result.times.join(' · ') }}</p>
+      </section>
+    } @else {
+      <p class="hint">{{ t().reaction.intro(attempts) }}</p>
+    }
+
+    <fieldset class="card modes">
+      <legend class="section-heading">{{ t().reaction.mode }}</legend>
+      @for (option of modes; track option) {
+        <label class="mode">
+          <input
+            type="radio"
+            name="mode"
+            [value]="option"
+            [checked]="mode() === option"
+            (change)="mode.set(option)"
+          />
+          <span>{{ t().reaction.modes[option] }}</span>
+        </label>
+      }
+      @if (mode() === 'hit') {
+        <p class="hint">{{ t().reaction.hitHint }}</p>
+      }
+    </fieldset>
+
+    @switch (listener.status()) {
+      @case ('denied') {
+        <p class="error-text" role="alert">{{ t().listener.errors.denied }}</p>
+      }
+      @case ('unsupported') {
+        <p class="error-text" role="alert">{{ t().punches.unsupported }}</p>
+      }
+    }
+
+    <button
+      #startButton
+      type="button"
+      class="button button--primary start"
+      [disabled]="listener.status() === 'starting'"
+      (click)="start()"
+    >
+      <app-icon [name]="result() ? 'replay' : 'play'" />
+      {{ result() ? t().reaction.again : t().reaction.start }}
+    </button>
+
+    @if (recent().length > 0) {
+      <section class="card stack" aria-labelledby="progress-heading">
+        <h2 id="progress-heading" class="section-heading">{{ t().reaction.progress }}</h2>
+        @if (sessions().length > 1) {
+          <p class="hint">{{ t().reaction.progressHint }}</p>
+          <app-reaction-trend [sessions]="sessions()" />
+        }
+        <table class="sessions">
+          <thead>
+            <tr>
+              <th scope="col">{{ t().reaction.when }}</th>
+              <th scope="col">{{ t().reaction.averageShort }}</th>
+              <th scope="col">{{ t().reaction.bestShort }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (session of recent(); track session.at) {
+              <tr>
+                <td>{{ session.when }}</td>
+                <td>{{ session.average }}</td>
+                <td>{{ session.best }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    }
+  </main>
+}

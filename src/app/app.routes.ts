@@ -54,6 +54,18 @@ export const routes: Routes = [
       import('./features/remote/remote-page/remote-page').then((m) => m.RemotePage),
   },
   {
+    path: 'punches',
+    title: 'punches',
+    loadComponent: () =>
+      import('./features/punch-counter/punches-page/punches-page').then((m) => m.PunchesPage),
+  },
+  {
+    path: 'reaction',
+    title: 'reaction',
+    loadComponent: () =>
+      import('./features/reaction-test/reaction-page/reaction-page').then((m) => m.ReactionPage),
+  },
+  {
     path: 'settings',
     title: 'settings',
     data: { mainPage: true },

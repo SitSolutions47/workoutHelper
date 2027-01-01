@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { I18n } from '../../../core/i18n/i18n';
 import { Icon } from '../../../shared/icon/icon';
 import { PageHeader } from '../../../shared/page-header/page-header';
+import { totalPunches } from '../../punch-counter/model/punches';
 import {
   EFFORTS,
   LogEntry,
@@ -79,11 +80,13 @@ export class LogPage {
         : entry.rounds > 0
           ? t.units.rounds(entry.rounds)
           : '';
+    const hits = totalPunches(entry.punches ?? []);
+    const punches = hits > 0 ? `${hits} ${t.punches.hits(hits)}` : '';
     return {
       id: entry.id,
       title: entry.title || t.log.untitled,
       when: `${date.format(entry.startedAt)}, ${time.format(entry.startedAt)}`,
-      facts: [t.units.roughDuration(entry.seconds), rounds].filter(Boolean).join(' · '),
+      facts: [t.units.roughDuration(entry.seconds), rounds, punches].filter(Boolean).join(' · '),
       effort: entry.effort,
       effortText: entry.effort ? t.log.effortText(t.log.effortOptions[entry.effort]) : '',
       note: entry.note,
