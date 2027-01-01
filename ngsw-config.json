@@ -19,7 +19,8 @@
     },
     {
       "name": "sounds",
-      "installMode": "prefetch",
+      "installMode": "lazy",
+      "updateMode": "lazy",
       "resources": {
         "files": ["/sounds/**"]
       }

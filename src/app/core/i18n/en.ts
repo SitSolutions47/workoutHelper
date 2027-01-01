@@ -115,7 +115,8 @@ export const en: Translations = {
       checking: 'Checking for updates …',
       updating: 'Loading the update …',
       current: 'You have the latest version.',
-      failed: 'The check failed. Make sure you are online.',
+      failed: 'The update didn’t work. Check your internet connection and try again.',
+      updated: 'Update installed.',
     },
     accent: 'Color scheme',
     accentOptions: {

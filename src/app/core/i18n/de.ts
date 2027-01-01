@@ -115,7 +115,9 @@ export const de = {
       checking: 'Suche nach Update …',
       updating: 'Update wird geladen …',
       current: 'Du hast die neueste Version.',
-      failed: 'Die Suche hat nicht geklappt. Prüfe deine Internetverbindung.',
+      failed:
+        'Das Update hat nicht geklappt. Prüfe deine Internetverbindung und versuch es nochmal.',
+      updated: 'Update installiert.',
     },
     accent: 'Farbschema',
     accentOptions: {
