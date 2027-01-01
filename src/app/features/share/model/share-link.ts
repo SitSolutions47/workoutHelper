@@ -2,6 +2,8 @@ import { fromBase64, toBase64 } from '../../../core/files/base64';
 
 /** Marks the shared data in a link: `…/workoutHelper/#share=<data>`. */
 export const SHARE_PARAMETER = 'share=';
+/** Marks an invitation to run the same timer: `…/workoutHelper/#sync=<data>`. */
+export const SYNC_PARAMETER = 'sync=';
 
 /** First character of the data, so links stay readable if the encoding ever changes. */
 const COMPRESSED = 'z';
@@ -24,10 +26,10 @@ export async function decodeFromLink(text: string): Promise<unknown> {
   return JSON.parse(new TextDecoder().decode(json));
 }
 
-/** The shared data in a link, or undefined when there is none. */
-export function dataFromLink(link: string): string | undefined {
-  const start = link.indexOf(`#${SHARE_PARAMETER}`);
-  const data = start < 0 ? '' : link.slice(start + SHARE_PARAMETER.length + 1).trim();
+/** The data behind a parameter in a link, or undefined when there is none. */
+export function dataFromLink(link: string, parameter = SHARE_PARAMETER): string | undefined {
+  const start = link.indexOf(`#${parameter}`);
+  const data = start < 0 ? '' : link.slice(start + parameter.length + 1).trim();
   return data === '' ? undefined : data;
 }
 

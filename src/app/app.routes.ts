@@ -1,12 +1,16 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router, Routes } from '@angular/router';
-import { SHARE_PARAMETER } from './features/share/model/share-link';
+import { SHARE_PARAMETER, SYNC_PARAMETER } from './features/share/model/share-link';
 
 /** Shared links point to the start page, so they work on any static file host. */
-const openSharedLink: CanActivateFn = (route) =>
-  route.fragment?.startsWith(SHARE_PARAMETER)
-    ? inject(Router).createUrlTree(['/import'], { fragment: route.fragment })
-    : true;
+const openSharedLink: CanActivateFn = ({ fragment }) => {
+  const page = fragment?.startsWith(SHARE_PARAMETER)
+    ? '/import'
+    : fragment?.startsWith(SYNC_PARAMETER)
+      ? '/sync'
+      : undefined;
+  return page && fragment ? inject(Router).createUrlTree([page], { fragment }) : true;
+};
 
 /**
  * Route titles are translation keys, see `TranslatedTitleStrategy`. `mainPage` marks the start
@@ -88,6 +92,12 @@ export const routes: Routes = [
     title: 'import',
     loadComponent: () =>
       import('./features/share/import-page/import-page').then((m) => m.ImportPage),
+  },
+  {
+    path: 'sync',
+    title: 'sync',
+    loadComponent: () =>
+      import('./features/device-sync/sync-page/sync-page').then((m) => m.SyncPage),
   },
   {
     path: 'listen',

@@ -1,6 +1,6 @@
 <main class="layout">
   <div class="tools">
-    @if (voice.supported) {
+    @if (hasVoice()) {
       <app-voice-toggle />
     }
     <button
@@ -13,7 +13,7 @@
       <app-icon [name]="display.isOn() ? 'fullscreen-exit' : 'fullscreen'" />
     </button>
   </div>
-  <header class="phase" [class.phase--narrow]="voice.supported">
+  <header class="phase" [class.phase--narrow]="hasVoice()">
     @if (isWorkout()) {
       <!-- Progress through the workout, also stated in the text below. -->
       <div class="parts" aria-hidden="true">
@@ -92,7 +92,7 @@
     </div>
   </div>
 
-  @if (music.isActive() && status() !== 'finished') {
+  @if (hasMusic()) {
     <app-music-bar />
   }
 
@@ -127,7 +127,7 @@
           @if (status() === 'paused') {
             <button type="button" class="run-button" (click)="leave()">
               <app-icon name="stop" />
-              {{ t().run.stop }}
+              {{ session.isMirror() ? t().run.stopHere : t().run.stop }}
             </button>
           }
           <button type="button" class="run-button" (click)="session.skipPhase()">

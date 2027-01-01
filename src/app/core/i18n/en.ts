@@ -58,6 +58,7 @@ export const en: Translations = {
   pageTitles: {
     plan: 'Weekly plan',
     music: 'Music',
+    sync: 'Same timer',
     reaction: 'Reaction test',
     punches: 'Punch counter',
     remote: 'Remote & headset',
@@ -241,6 +242,58 @@ export const en: Translations = {
     when: 'When',
     averageShort: 'Average',
     bestShort: 'Best',
+  },
+  sync: {
+    heading: 'Same timer',
+    summary: 'One timer on several devices at the same time',
+    intro:
+      'One device runs the training, the others show it at the same time, for example a tablet on the wall.',
+    network:
+      'All devices have to be in the same Wi-Fi. They don’t need the internet, a hotspot on one of them is enough.',
+    lead: 'This device is in control',
+    follow: 'This device shows it',
+    television:
+      'A TV has no camera to connect with. Just mirror the screen of one of the devices to it.',
+    unsupported: 'This browser can’t connect to other devices.',
+    inviteHeading: '1. Show this code',
+    inviteHint:
+      'On the other device, open Workout Helper, then “Same timer”, and tap “This device shows it”.',
+    inviteLabel: 'QR code for connecting',
+    inviteNext: 'Next',
+    answerScanHeading: '2. Scan the other device’s code',
+    answerScanHint: 'The other device now shows a code as well. Hold it in front of the camera.',
+    followScanHeading: '1. Scan the other device’s code',
+    followScanHint:
+      'On the device with the training, tap “This device is in control” under “Same timer” and hold the code in front of the camera.',
+    answerHeading: '2. Show this code',
+    answerHint: 'Tap “Next” on the other device and scan this code there.',
+    answerLabel: 'QR code with the answer',
+    connecting: 'Connecting …',
+    errors: {
+      invalid: 'That wasn’t the right code. Try again.',
+      network: 'This device isn’t in any network. Connect it to the Wi-Fi.',
+      failed:
+        'No connection. Are both devices in the same Wi-Fi? Public networks, such as in a gym, often keep devices apart. A hotspot on one of them helps then.',
+      cameraDenied: 'No access to the camera. Allow it in the browser settings.',
+      cameraMissing: 'No camera found. Both devices need one to connect.',
+    },
+    devices: (count) => (count === 1 ? '1 device connected' : `${count} devices connected`),
+    leaderHint:
+      'Now start a timer or workout as usual. The other devices show it automatically. Pausing and skipping works on all devices.',
+    addDevice: 'Connect another device',
+    connected: 'Connected',
+    waiting: 'The training appears here as soon as it starts on the other device.',
+    running: 'A training is running on the other device.',
+    show: 'Show the training',
+    sound: 'Sound on this device as well',
+    staysOn: 'The screen stays on while the devices are connected. Locking it ends the connection.',
+    interrupted: 'The connection is interrupted right now …',
+    disconnect: 'Disconnect',
+    deviceLost: 'A device is no longer connected.',
+    lost: 'Connection lost.',
+    lostRunning: 'Connection lost. The timer goes on here.',
+    differentVersions:
+      'The devices have different versions of the app. Update both in the settings.',
   },
   music: {
     heading: 'Music',
@@ -494,6 +547,7 @@ export const en: Translations = {
     nextPart: (title) => `Next: ${title}`,
     lastPart: 'Last part',
     skipPart: 'Next part',
+    stopHere: 'Stop here only',
     workoutFinished: 'Workout complete.',
     largeDisplay: 'Large display',
     saved: 'Saved to your log.',

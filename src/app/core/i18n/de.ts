@@ -65,6 +65,7 @@ export const de = {
   pageTitles: {
     plan: 'Wochenplan',
     music: 'Musik',
+    sync: 'Gleicher Timer',
     reaction: 'Reaktionstest',
     punches: 'Schlagzähler',
     remote: 'Fernbedienung & Headset',
@@ -248,6 +249,59 @@ export const de = {
     when: 'Wann',
     averageShort: 'Schnitt',
     bestShort: 'Bester',
+  },
+  sync: {
+    heading: 'Gleicher Timer',
+    summary: 'Ein Timer auf mehreren Geräten gleichzeitig',
+    intro:
+      'Ein Gerät steuert das Training, die anderen zeigen es gleichzeitig an, zum Beispiel ein Tablet an der Wand.',
+    network:
+      'Alle Geräte müssen im selben WLAN sein. Internet braucht es nicht, ein Hotspot auf einem der Geräte reicht.',
+    lead: 'Dieses Gerät steuert',
+    follow: 'Dieses Gerät zeigt an',
+    television:
+      'Ein Fernseher hat keine Kamera zum Verbinden. Spiegle darauf einfach den Bildschirm eines Geräts.',
+    unsupported: 'Dieser Browser kann sich nicht mit anderen Geräten verbinden.',
+    inviteHeading: '1. Diesen Code zeigen',
+    inviteHint:
+      'Öffne auf dem anderen Gerät Workout Helper, dort „Gleicher Timer“, und tippe auf „Dieses Gerät zeigt an“.',
+    inviteLabel: 'QR-Code zum Verbinden',
+    inviteNext: 'Weiter',
+    answerScanHeading: '2. Code des anderen Geräts scannen',
+    answerScanHint: 'Das andere Gerät zeigt jetzt auch einen Code. Halte ihn vor die Kamera.',
+    followScanHeading: '1. Code des anderen Geräts scannen',
+    followScanHint:
+      'Tippe auf dem Gerät mit dem Training bei „Gleicher Timer“ auf „Dieses Gerät steuert“ und halte den Code vor die Kamera.',
+    answerHeading: '2. Diesen Code zeigen',
+    answerHint: 'Tippe auf dem anderen Gerät auf „Weiter“ und scanne dort diesen Code.',
+    answerLabel: 'QR-Code mit der Antwort',
+    connecting: 'Verbinde …',
+    errors: {
+      invalid: 'Das war nicht der richtige Code. Versuch es nochmal.',
+      network: 'Dieses Gerät ist in keinem Netzwerk. Verbinde es mit dem WLAN.',
+      failed:
+        'Keine Verbindung. Sind beide Geräte im selben WLAN? In öffentlichen Netzen, etwa im Studio, sind sie oft voneinander getrennt. Dann hilft ein Hotspot auf einem der Geräte.',
+      cameraDenied: 'Kein Zugriff auf die Kamera. Erlaube ihn in den Browser-Einstellungen.',
+      cameraMissing: 'Keine Kamera gefunden. Zum Verbinden brauchen beide Geräte eine.',
+    },
+    devices: (count: number) => (count === 1 ? '1 Gerät verbunden' : `${count} Geräte verbunden`),
+    leaderHint:
+      'Starte jetzt ganz normal einen Timer oder ein Workout. Die anderen Geräte zeigen es automatisch an. Anhalten und Überspringen geht auf allen Geräten.',
+    addDevice: 'Weiteres Gerät verbinden',
+    connected: 'Verbunden',
+    waiting: 'Hier erscheint das Training, sobald es auf dem anderen Gerät startet.',
+    running: 'Auf dem anderen Gerät läuft gerade ein Training.',
+    show: 'Training anzeigen',
+    sound: 'Ton auch auf diesem Gerät',
+    staysOn:
+      'Solange die Geräte verbunden sind, bleibt der Bildschirm an. Wird er gesperrt, geht die Verbindung verloren.',
+    interrupted: 'Die Verbindung ist gerade unterbrochen …',
+    disconnect: 'Verbindung trennen',
+    deviceLost: 'Ein Gerät ist nicht mehr verbunden.',
+    lost: 'Verbindung verloren.',
+    lostRunning: 'Verbindung verloren. Der Timer läuft hier weiter.',
+    differentVersions:
+      'Die Geräte haben verschiedene App-Versionen. Aktualisiere beide in den Einstellungen.',
   },
   music: {
     heading: 'Musik',
@@ -504,6 +558,7 @@ export const de = {
     nextPart: (title: string) => `Danach: ${title}`,
     lastPart: 'Letzter Teil',
     skipPart: 'Nächster Teil',
+    stopHere: 'Nur hier beenden',
     workoutFinished: 'Workout komplett.',
     largeDisplay: 'Großanzeige',
     saved: 'Im Protokoll gespeichert.',

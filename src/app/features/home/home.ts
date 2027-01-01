@@ -101,6 +101,7 @@ export class Home {
     return [
       { link: '/plan', icon: 'calendar', title: t.plan.heading, summary: t.plan.summary },
       { link: '/reaction', icon: 'bolt', title: t.reaction.heading, summary: t.reaction.summary },
+      { link: '/sync', icon: 'devices', title: t.sync.heading, summary: t.sync.summary },
       { link: '/listen', icon: 'mic', title: t.home.listener, summary: t.home.listenerSummary },
     ];
   });

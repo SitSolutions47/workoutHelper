@@ -250,11 +250,19 @@ export class TimerRun {
     return { at: cue.at, label, swatch: sound.swatch, isLong: label.length > 9 };
   });
 
+  protected readonly hasVoice = computed(() => this.voice.supported && !this.session.isMirror());
+  protected readonly hasMusic = computed(
+    () => this.music.isActive() && !this.session.isMirror() && this.status() !== 'finished',
+  );
+
   private readonly againButton = viewChild<ElementRef<HTMLButtonElement>>('againButton');
 
   constructor() {
     const closeDisplay = this.display.open();
-    const disconnectVoice = this.voice.connect(inject(SessionCommands).target(() => this.leave()));
+    // Commands are for the device that runs the training, which also hears them.
+    const disconnectVoice = this.session.isMirror()
+      ? () => undefined
+      : this.voice.connect(inject(SessionCommands).target(() => this.leave()));
     const disconnectRemote = inject(RemoteControl).connect((action) => this.control(action));
     inject(DestroyRef).onDestroy(() => {
       closeDisplay();
@@ -267,7 +275,8 @@ export class TimerRun {
   }
 
   protected leave(): void {
-    this.backNavigation.back(this.isWorkout() ? '/workouts' : '/');
+    const start = this.isWorkout() ? '/workouts' : '/';
+    this.backNavigation.back(this.session.isMirror() ? '/sync' : start);
   }
 
   /** For a button of a remote. */

@@ -30,7 +30,8 @@ export class TrainingPunches {
   /** The round and its second that were reached last. */
   private position: { readonly round?: string; readonly seconds: number } = { seconds: 0 };
 
-  readonly isOn = this.settings.isOn;
+  /** A training of another device is counted there. */
+  readonly isOn = computed(() => this.settings.isOn() && !this.session.isMirror());
   /** Why nothing is counted right now, although it's turned on. */
   readonly problem = computed<'denied' | 'unsupported' | 'voice' | undefined>(() => {
     const status = this.listener.status();

@@ -29,20 +29,9 @@ h3 {
   font-weight: 700;
 }
 
-// Black on white in both themes: many scanners can't read inverted codes.
 .code {
   width: min(100%, 20rem);
-  aspect-ratio: 1;
   margin: 0 auto;
-  border-radius: var(--radius-small);
-  background: #ffffff;
-  color: #000000;
-
-  svg {
-    display: block;
-    width: 100%;
-    fill: currentColor;
-  }
 }
 
 .message {

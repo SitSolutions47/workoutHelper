@@ -95,6 +95,14 @@ Five attempts to tap the screen or hit the bag as fast as possible after a signa
 moment. Average and best time are kept to show the progress. Times of hits include the delay of the
 microphone, so they only compare with each other.
 
+### Same timer on several devices
+
+One device runs the training, others in the same network show it at the same time, e.g. a tablet on the
+wall. Their buttons work for all. There's no server: two QR codes, one scanned in each direction, carry
+what browsers need for a direct WebRTC connection. The devices build the same training from the same
+settings and random seed, so only positions are sent, and each goes on alone if the connection breaks.
+Only the leading device plays sounds (the others can, if wanted) and writes the log.
+
 ### Backup
 
 Everything lives on the device only. The settings lead to a page that saves all of it — favorites,
@@ -186,6 +194,9 @@ src/app/
     punch-counter/ finds hits in what the microphone hears (`hit-detector.ts`, fed by the audio
                  worklet `public/hit-levels.js`), counts them per round, test page, chart
     reaction-test/ the test, its history and trend
+    device-sync/ the same training on several devices
+      model/       connection codes, messages, clock comparison
+      services/    the connection, and leading or following a training
     share/       QR codes, files and links for timers and workouts
     active-listener/ the voice-controlled timer and stopwatch
       services/    the clock (countdown, break, stopwatch with rounds)
@@ -238,6 +249,8 @@ bells have separate volumes; what counts is what a sound is used for, not what i
 - Browsers pass headset buttons on only while an audio file longer than 5 seconds plays. Without own
   music that is a silent one, which also stops other apps, so it's off by default.
 - Volume keys never reach a website. Camera shutter remotes send those, so they can't be used.
+- Devices that run the same timer need to reach each other directly. Public Wi-Fi often prevents that; a
+  hotspot on one of them works. A locked screen ends the connection, so it stays on while connected.
 - Voice control uses the browser's Web Speech API: Chrome, Edge and Safari support it, Firefox
   doesn't. Chrome sends the audio to Google's speech service, so it needs a network connection.
   The microphone needs a secure context (https or localhost) and the user's permission.

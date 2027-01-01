@@ -14,22 +14,10 @@
 
     <section aria-labelledby="share-qr-heading">
       <h3 id="share-qr-heading">{{ t().share.qrHeading }}</h3>
-      @let code = qrCode();
-      @if (code === 'too-large') {
+      @if (isTooLarge()) {
         <p>{{ t().share.qrTooLarge }}</p>
       } @else {
-        <div class="code">
-          @if (code) {
-            <svg
-              role="img"
-              shape-rendering="crispEdges"
-              [attr.viewBox]="'0 0 ' + code.size + ' ' + code.size"
-              [attr.aria-label]="t().share.qrLabel"
-            >
-              <path [attr.d]="code.path" />
-            </svg>
-          }
-        </div>
+        <app-qr-code-view class="code" [text]="link()" [label]="t().share.qrLabel" />
         <p class="hint">{{ t().share.qrHint }}</p>
         @if (hasOwnSounds()) {
           <p class="hint">{{ t().share.qrWithoutSounds }}</p>
