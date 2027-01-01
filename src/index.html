@@ -32,7 +32,8 @@
       })();
     </script>
   </head>
-  <body>
+  <!-- iOS only applies :active styles on touch when a touch listener exists. -->
+  <body ontouchstart>
     <app-root></app-root>
   </body>
 </html>

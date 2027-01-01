@@ -222,8 +222,32 @@ textarea {
 
 button {
   cursor: pointer;
-  // Removes the double-tap-to-zoom delay on buttons.
+}
+
+// Removes the double-tap-to-zoom delay.
+a,
+button,
+label,
+summary {
   touch-action: manipulation;
+}
+
+// Immediate feedback on touch, since the browser's own tap highlight is turned off.
+a.card,
+button.card,
+.button,
+.fab,
+.run-button,
+.text-button,
+.chip {
+  transition:
+    transform 100ms ease,
+    opacity 100ms ease;
+
+  &:active:not(:disabled) {
+    opacity: 0.75;
+    transform: scale(0.97);
+  }
 }
 
 :focus-visible {

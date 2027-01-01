@@ -14,6 +14,9 @@ export interface PlayableSound {
   readonly fallback: SoundFallback;
 }
 
+/** How long a workout start waits for sound files; fallbacks stand in for ones still loading. */
+const PRELOAD_TIMEOUT_MS = 1500;
+
 interface LoadedSound {
   readonly buffer: AudioBuffer;
   /** Evens out differences in loudness between the files. */
@@ -38,6 +41,15 @@ export class SoundPlayer {
   private readonly sounds = new Map<string, LoadedSound | null>();
   private readonly loading = new Map<string, Promise<void>>();
 
+  constructor() {
+    const document = this.window?.document;
+    document?.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        this.resumeContext();
+      }
+    });
+  }
+
   unlock(): void {
     if (!this.window) {
       return;
@@ -46,20 +58,27 @@ export class SoundPlayer {
       this.context = new this.window.AudioContext();
       this.output = createOutputStage(this.context);
     }
-    if (this.context?.state === 'suspended') {
-      void this.context.resume();
-    }
+    this.resumeContext();
     if ('speechSynthesis' in this.window) {
       // iOS only starts speech from a gesture; an empty utterance unlocks it for later callouts.
       this.window.speechSynthesis.speak(new this.window.SpeechSynthesisUtterance(''));
     }
   }
 
-  /** Loads the given sounds' files so they play without delay. Never rejects. */
+  /**
+   * Loads the given sounds' files so they play without delay. Never rejects, and stops waiting
+   * after a moment on slow connections; the files keep loading in the background.
+   */
   async preload(sounds: readonly PlayableSound[]): Promise<void> {
     const context = this.context;
     if (context) {
-      await Promise.all(sounds.map((sound) => this.load(context, sound.url)));
+      const loaded = Promise.all(sounds.map((sound) => this.load(context, sound.url)));
+      let handle: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<void>((resolve) => {
+        handle = setTimeout(resolve, PRELOAD_TIMEOUT_MS);
+      });
+      await Promise.race([loaded, timeout]);
+      clearTimeout(handle);
     }
   }
 
@@ -77,6 +96,14 @@ export class SoundPlayer {
       source.start();
     } else {
       this.playFallback(sound.fallback);
+    }
+  }
+
+  /** iOS also interrupts audio for calls and other apps, and doesn't always resume it itself. */
+  private resumeContext(): void {
+    const context = this.context;
+    if (context && context.state !== 'running' && context.state !== 'closed') {
+      context.resume().catch(() => undefined);
     }
   }
 

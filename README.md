@@ -98,6 +98,9 @@ the settings can go up to 200% without harsh clipping (see `core/audio/`).
 
 ## Notes on mobile behavior
 
+- A service worker stores the app and its sounds on the device, so it starts instantly and works
+  offline. Updates are downloaded in the background and used on the next start; the button in the
+  settings loads them right away. `npm start` doesn't use the service worker.
 - Android browsers offer to install the app themselves. iOS has no install prompt, so the home page
   shows iPhone and iPad users how to add it to the home screen, until it's installed or dismissed.
 - Audio is unlocked by the tap on **Start**; browsers block sound that no gesture initiated.

@@ -1,14 +1,16 @@
 import { DOCUMENT, Service, inject, signal } from '@angular/core';
+import { SwUpdate } from '@angular/service-worker';
 
 export type UpdateStatus = 'idle' | 'checking' | 'updating' | 'current' | 'failed';
 
 /**
- * Loads a newer deployed version on request. An installed app can stay open for days without a
- * reload, so it would otherwise keep running the version it was started with.
+ * Loads a newer deployed version on request. Without it, the service worker downloads an update in
+ * the background and uses it the next time the app is started, which can take days.
  */
 @Service()
 export class AppUpdate {
   private readonly document = inject(DOCUMENT);
+  private readonly serviceWorker = inject(SwUpdate, { optional: true });
   private readonly _status = signal<UpdateStatus>('idle');
 
   readonly status = this._status.asReadonly();
@@ -20,9 +22,12 @@ export class AppUpdate {
     }
     this._status.set('checking');
     const appUrl = this.document.baseURI;
+    // The service worker would answer with the stored version, so it has to be bypassed.
+    const controlled = this.isControlled();
+    const checkUrl = controlled ? `${appUrl}?ngsw-bypass` : appUrl;
     try {
-      // Bypasses the browser cache and refreshes its entry, so the navigation below gets this page.
-      const response = await fetch(appUrl, { cache: 'reload' });
+      // Also refreshes the browser cache, so the navigation below gets this page.
+      const response = await fetch(checkUrl, { cache: 'reload' });
       if (!response.ok) {
         throw new Error(`Update check failed: ${response.status}`);
       }
@@ -33,10 +38,21 @@ export class AppUpdate {
         return;
       }
       this._status.set('updating');
+      if (controlled) {
+        await this.serviceWorker?.checkForUpdate();
+        await this.serviceWorker?.activateUpdate();
+      }
       this.document.location.assign(appUrl);
     } catch {
       this._status.set('failed');
     }
+  }
+
+  private isControlled(): boolean {
+    return (
+      this.serviceWorker?.isEnabled === true &&
+      !!this.document.defaultView?.navigator.serviceWorker?.controller
+    );
   }
 
   private loadedFiles(): string[] {
