@@ -2,8 +2,9 @@
   display: block;
 }
 
-// Without a hint to show, the empty element must not add a flex gap.
-app-install-hint:not(:has(section)) {
+// Without anything to show, the empty elements must not add a flex gap.
+app-install-hint:not(:has(section)),
+app-today-plan:not(:has(section)) {
   display: none;
 }
 
@@ -73,7 +74,7 @@ app-install-hint:not(:has(section)) {
   font-size: 1.25rem;
 }
 
-.listener {
+.tool {
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -81,13 +82,13 @@ app-install-hint:not(:has(section)) {
   text-decoration: none;
 }
 
-.listener-text {
+.tool-text {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
 }
 
-.listener-title {
+.tool-title {
   font-weight: 700;
 }

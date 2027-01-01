@@ -46,6 +46,8 @@ const NEW_ENTRY_MINUTES = 60;
 export class LogEntryPage {
   /** Route parameter; undefined for a new training. */
   readonly id = input<string>();
+  /** Query parameter with the title of a new training, e.g. a planned one. */
+  readonly training = input<string>();
 
   private readonly log = inject(TrainingLog);
   private readonly router = inject(Router);
@@ -59,7 +61,7 @@ export class LogEntryPage {
 
   /** Set once a new training was added. */
   private readonly entryId = linkedSignal(() => this.id());
-  private readonly initial = linkedSignal(() => toModel(this.findInitial()));
+  private readonly initial = linkedSignal(() => toModel(this.findInitial(), this.training()));
   private readonly model = linkedSignal(() => this.initial());
   protected readonly effort = linkedSignal(() => this.findInitial()?.effort);
   private readonly initialEffort = linkedSignal(() => this.findInitial()?.effort);
@@ -178,9 +180,9 @@ export class LogEntryPage {
   }
 }
 
-function toModel(entry: LogEntry | undefined): EntryModel {
+function toModel(entry: LogEntry | undefined, title = ''): EntryModel {
   return {
-    title: entry?.title ?? '',
+    title: entry?.title ?? title.slice(0, LOG_LIMITS.title),
     startedAt: toLocalDateTime(new Date(entry?.startedAt ?? Date.now())),
     minutes: entry ? Math.max(1, Math.round(entry.seconds / 60)) : NEW_ENTRY_MINUTES,
     rounds: entry?.rounds ?? 0,

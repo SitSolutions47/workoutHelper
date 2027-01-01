@@ -14,6 +14,10 @@ import { I18n } from '../../../core/i18n/i18n';
 import { BackNavigation } from '../../../core/navigation/back-navigation';
 import { Toaster } from '../../../core/toast/toaster';
 import { Icon } from '../../../shared/icon/icon';
+import { MusicBar } from '../../music/music-bar/music-bar';
+import { MusicLibrary } from '../../music/services/music-library';
+import { RemoteAction } from '../../remote/model/remote-keys';
+import { RemoteControl } from '../../remote/services/remote-control';
 import { SessionCommands } from '../../voice-control/services/session-commands';
 import { VoiceControl } from '../../voice-control/services/voice-control';
 import { VoiceToggle } from '../../voice-control/voice-toggle/voice-toggle';
@@ -23,7 +27,7 @@ import { TimerSession } from '../services/timer-session';
 /** Full-screen view of a running timer or workout. Leaving the page ends the training. */
 @Component({
   selector: 'app-timer-run',
-  imports: [Icon, RouterLink, VoiceToggle],
+  imports: [Icon, MusicBar, RouterLink, VoiceToggle],
   templateUrl: './timer-run.html',
   styleUrls: ['./timer-run.scss', './large-display.scss'],
   host: {
@@ -38,6 +42,7 @@ export class TimerRun {
   private readonly library = inject(SoundLibrary);
   private readonly router = inject(Router);
   private readonly toaster = inject(Toaster);
+  protected readonly music = inject(MusicLibrary);
   protected readonly voice = inject(VoiceControl);
   protected readonly session = inject(TimerSession);
   protected readonly display = inject(LargeDisplay);
@@ -238,9 +243,11 @@ export class TimerRun {
   constructor() {
     const closeDisplay = this.display.open();
     const disconnectVoice = this.voice.connect(inject(SessionCommands).target(() => this.leave()));
+    const disconnectRemote = inject(RemoteControl).connect((action) => this.control(action));
     inject(DestroyRef).onDestroy(() => {
       closeDisplay();
       disconnectVoice();
+      disconnectRemote();
       this.end();
     });
     // Once finished, the pause button is gone; move focus to the next likely action.
@@ -249,6 +256,28 @@ export class TimerRun {
 
   protected leave(): void {
     this.backNavigation.back(this.isWorkout() ? '/workouts' : '/');
+  }
+
+  /** For a button of a remote. */
+  private control(action: RemoteAction | undefined): boolean {
+    const status = this.status();
+    switch (action) {
+      case 'toggle':
+        if (status === 'finished') {
+          this.session.restart();
+        } else if (status !== 'loading') {
+          this.session.togglePause();
+        }
+        return true;
+      case 'skip':
+        this.session.skipPhase();
+        return true;
+      case 'back':
+        this.session.goBack();
+        return true;
+      default:
+        return false;
+    }
   }
 
   private end(): void {

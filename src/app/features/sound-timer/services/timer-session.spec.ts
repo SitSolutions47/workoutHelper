@@ -118,6 +118,29 @@ describe('TimerSession', () => {
     expect(wakeLock.active).toBe(true);
   });
 
+  it('goes back to the start of the round, and at its start to what was before', async () => {
+    await session.start({
+      kind: 'timer',
+      settings: { ...SETTINGS, rounds: 2, breakSeconds: 10, calloutsEnabled: false },
+    });
+    advance(14);
+    expect(session.phase()).toMatchObject({ kind: 'rest', start: 10 });
+    session.goBack();
+    expect(session.phaseRemaining()).toBe(10);
+    session.goBack();
+    expect(session.phase()).toMatchObject({ kind: 'work', round: 1 });
+    expect(session.phaseRemaining()).toBe(10);
+    expect(player.played.at(-1)).toBe('bells/round-start');
+    // Nothing is before the first one.
+    session.goBack();
+    expect(session.phase()).toMatchObject({ kind: 'work', round: 1 });
+
+    advance(31);
+    expect(session.status()).toBe('finished');
+    // The first round was done twice.
+    expect(session.logEntry()).toMatchObject({ rounds: 2, plannedRounds: 2 });
+  });
+
   it('plays callouts on schedule and ends with the round-end bell', () => {
     advance(2);
     expect(player.played).toEqual(['bells/round-start', 'de/numbers/1']);

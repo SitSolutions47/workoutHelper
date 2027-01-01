@@ -1,11 +1,13 @@
-import { Component, computed, inject, viewChild } from '@angular/core';
+import { Component, DestroyRef, computed, inject, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { I18n } from '../../core/i18n/i18n';
 import { Toaster } from '../../core/toast/toaster';
-import { Icon } from '../../shared/icon/icon';
+import { Icon, IconName } from '../../shared/icon/icon';
 import { LongPress } from '../../shared/long-press/long-press';
 import { MenuOption } from '../../shared/options-menu/options-menu';
 import { PageHeader } from '../../shared/page-header/page-header';
+import { MusicLibrary, musicAppName } from '../music/services/music-library';
+import { RemoteControl } from '../remote/services/remote-control';
 import { SharedEntry } from '../share/model/shared-item';
 import { GroupedEntries } from '../sound-timer/grouped-entries/grouped-entries';
 import { ListActions } from '../sound-timer/list-actions/list-actions';
@@ -21,6 +23,7 @@ import { TimerPresets } from '../sound-timer/services/timer-presets';
 import { TimerStarter } from '../sound-timer/services/timer-starter';
 import { timerSegments } from '../sound-timer/workout-timeline/timeline-segments';
 import { WorkoutTimeline } from '../sound-timer/workout-timeline/workout-timeline';
+import { TodayPlan } from '../weekly-plan/today-plan/today-plan';
 import { InstallHint } from './install-hint/install-hint';
 
 /** A timer that isn't a favorite. */
@@ -29,6 +32,13 @@ interface RecentTimer {
   readonly id?: string;
   readonly title: string;
   readonly settings: TimerSettings;
+}
+
+interface Tool {
+  readonly link: string;
+  readonly icon: IconName;
+  readonly title: string;
+  readonly summary: string;
 }
 
 /** Start page for single timers: the last one within one tap, then favorites and recent ones. */
@@ -42,6 +52,7 @@ interface RecentTimer {
     ListActions,
     LongPress,
     PageHeader,
+    TodayPlan,
     WorkoutTimeline,
   ],
   templateUrl: './home.html',
@@ -51,6 +62,7 @@ export class Home {
   private readonly presets = inject(TimerPresets);
   protected readonly favorites = inject(Favorites);
   private readonly starter = inject(TimerStarter);
+  private readonly music = inject(MusicLibrary);
   private readonly toaster = inject(Toaster);
   private readonly router = inject(Router);
 
@@ -84,6 +96,20 @@ export class Home {
       .map((entry) => ({ id: entry.id, ...this.describe(entry.settings) })),
   );
 
+  protected readonly tools = computed<readonly Tool[]>(() => {
+    const t = this.t();
+    return [
+      { link: '/plan', icon: 'calendar', title: t.plan.heading, summary: t.plan.summary },
+      { link: '/listen', icon: 'mic', title: t.home.listener, summary: t.home.listenerSummary },
+    ];
+  });
+
+  /** The user's playlist in another app: music has to start before the timer. */
+  protected readonly playlist = computed(() => {
+    const { link } = this.music.settings();
+    return link && { link, app: musicAppName(link) };
+  });
+
   private readonly actions = viewChild.required<ListActions<Favorite>>(ListActions);
 
   protected readonly toShared = ({ name, description, settings }: Favorite): SharedEntry => ({
@@ -92,6 +118,14 @@ export class Home {
     description,
     settings,
   });
+
+  constructor() {
+    const disconnect = inject(RemoteControl).connectStart(() => {
+      const { settings, name } = this.quickStart();
+      this.start(settings, name);
+    });
+    inject(DestroyRef).onDestroy(disconnect);
+  }
 
   protected start(settings: TimerSettings, name?: string): void {
     this.starter.startTimer(settings, name);

@@ -1,0 +1,27 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+// Kept in the accessibility tree, so the first message is announced.
+.error-text:empty {
+  margin-top: -0.75rem;
+}
+
+.track {
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.25rem 0.5rem 1rem;
+}
+
+.track-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.track-name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}

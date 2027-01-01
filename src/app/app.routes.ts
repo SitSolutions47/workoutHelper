@@ -37,6 +37,23 @@ export const routes: Routes = [
       import('./features/training-log/training-log.routes').then((m) => m.TRAINING_LOG_ROUTES),
   },
   {
+    path: 'plan',
+    title: 'plan',
+    loadComponent: () =>
+      import('./features/weekly-plan/plan-page/plan-page').then((m) => m.PlanPage),
+  },
+  {
+    path: 'music',
+    title: 'music',
+    loadComponent: () => import('./features/music/music-page/music-page').then((m) => m.MusicPage),
+  },
+  {
+    path: 'remote',
+    title: 'remote',
+    loadComponent: () =>
+      import('./features/remote/remote-page/remote-page').then((m) => m.RemotePage),
+  },
+  {
     path: 'settings',
     title: 'settings',
     data: { mainPage: true },

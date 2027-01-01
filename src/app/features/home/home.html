@@ -7,6 +7,8 @@
 <main class="page">
   <app-list-actions #actions orderLink="/timer/order" [list]="favorites" [toShared]="toShared" />
 
+  <app-today-plan />
+
   @let quick = quickStart();
   <section class="quick" aria-labelledby="quick-heading" (appLongPress)="openQuickMenu()">
     <div class="quick-header">
@@ -105,12 +107,25 @@
     </section>
   }
 
-  <a class="listener card" routerLink="/listen">
-    <app-icon name="mic" />
-    <span class="listener-text">
-      <span class="listener-title">{{ t().home.listener }}</span>
-      <span class="entry-meta">{{ t().home.listenerSummary }}</span>
-    </span>
-    <app-icon name="chevron-right" />
-  </a>
+  @if (playlist(); as playlist) {
+    <a class="tool card" [href]="playlist.link" target="_blank" rel="noopener">
+      <app-icon name="music" />
+      <span class="tool-text">
+        <span class="tool-title">{{ t().music.open(playlist.app) }}</span>
+        <span class="entry-meta">{{ t().music.openSummary }}</span>
+      </span>
+      <app-icon name="chevron-right" />
+    </a>
+  }
+
+  @for (tool of tools(); track tool.link) {
+    <a class="tool card" [routerLink]="tool.link">
+      <app-icon [name]="tool.icon" />
+      <span class="tool-text">
+        <span class="tool-title">{{ tool.title }}</span>
+        <span class="entry-meta">{{ tool.summary }}</span>
+      </span>
+      <app-icon name="chevron-right" />
+    </a>
+  }
 </main>

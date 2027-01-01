@@ -1,5 +1,6 @@
-import { DOCUMENT, Service, inject } from '@angular/core';
+import { DOCUMENT, Service, computed, inject, signal } from '@angular/core';
 import { loudnessGain } from './loudness';
+import { OtherAppsAudio } from './other-apps-audio';
 import { createOutputStage } from './output-stage';
 import { ToneName, playTone } from './tone-synth';
 import { SoundChannel, Volume } from './volume';
@@ -25,6 +26,10 @@ const PRELOAD_TIMEOUT_MS = 1500;
 const AUDIO_START_TIMEOUT_MS = 600;
 /** Until then, speech recognition has delivered what it heard of something the app said. */
 const ECHO_MS = 8000;
+/** About how long a fallback tone is. */
+const TONE_SECONDS = 0.5;
+/** About how long it takes to say a character, for speech that doesn't tell when it's over. */
+const SECONDS_PER_CHARACTER = 0.08;
 
 interface LoadedSound {
   readonly buffer: AudioBuffer;
@@ -42,6 +47,7 @@ interface LoadedSound {
 export class SoundPlayer {
   private readonly window = inject(DOCUMENT).defaultView;
   private readonly volume = inject(Volume);
+  private readonly otherApps = inject(OtherAppsAudio);
 
   private context: AudioContext | undefined;
   /** Everything is played through this node. */
@@ -49,7 +55,11 @@ export class SoundPlayer {
   /** Decoded files by URL; `null` marks a URL without a usable file, so its fallback is used. */
   private readonly sounds = new Map<string, LoadedSound | null>();
   private readonly loading = new Map<string, Promise<void>>();
-  private readonly playing = new Set<AudioBufferSourceNode>();
+  /** With what to call when they are over. */
+  private readonly playing = new Map<AudioBufferSourceNode, () => void>();
+  private readonly soundCount = signal(0);
+  /** Whether something can be heard right now. Music gets quieter meanwhile. */
+  readonly isSounding = computed(() => this.soundCount() > 0);
   private said: { readonly text: string; readonly at: number }[] = [];
 
   constructor() {
@@ -132,17 +142,49 @@ export class SoundPlayer {
       const gain = context.createGain();
       gain.gain.value = sound.gain * this.gainOf(channel);
       source.connect(gain).connect(output);
-      source.onended = () => this.playing.delete(source);
-      this.playing.add(source);
+      const ended = this.countSound();
+      source.onended = () => {
+        this.playing.delete(source);
+        ended();
+      };
+      this.playing.set(source, ended);
       source.start(startAt);
       startAt += sound.buffer.duration;
     }
+    this.otherApps.lowerFor(startAt - context.currentTime);
+  }
+
+  /**
+   * Plays an audio element through the same output as the sounds, but without boosting it. Its
+   * volume is the gain of the returned node, as iOS ignores the one of the element.
+   */
+  connectMusic(element: HTMLMediaElement): GainNode | undefined {
+    const { context } = this;
+    if (!context) {
+      return undefined;
+    }
+    const gain = context.createGain();
+    context.createMediaElementSource(element).connect(gain).connect(context.destination);
+    return gain;
+  }
+
+  /** Returns what to call once the sound is over; calling it again does nothing. */
+  private countSound(): () => void {
+    let isOver = false;
+    this.soundCount.update((count) => count + 1);
+    return () => {
+      if (!isOver) {
+        isOver = true;
+        this.soundCount.update((count) => count - 1);
+      }
+    };
   }
 
   /** Ends whatever is playing, e.g. a long recording when the workout is paused. */
   silence(): void {
-    for (const source of this.playing) {
+    for (const [source, ended] of this.playing) {
       source.stop();
+      ended();
     }
     this.playing.clear();
     if (this.window && 'speechSynthesis' in this.window) {
@@ -219,6 +261,13 @@ export class SoundPlayer {
     if (voice) {
       utterance.voice = voice;
     }
+    const seconds = text.length * SECONDS_PER_CHARACTER;
+    const ended = this.countSound();
+    utterance.onend = ended;
+    utterance.onerror = ended;
+    // Some browsers forget to tell.
+    setTimeout(ended, (seconds + 3) * 1000);
+    this.otherApps.lowerFor(seconds);
     speech.speak(utterance);
   }
 
@@ -230,6 +279,8 @@ export class SoundPlayer {
       gain.gain.value = this.gainOf(channel);
       gain.connect(this.output);
       playTone(this.context, gain, fallback.tone);
+      setTimeout(this.countSound(), TONE_SECONDS * 1000);
+      this.otherApps.lowerFor(TONE_SECONDS);
     }
   }
 }

@@ -1,8 +1,9 @@
-import { Service, computed, inject, signal } from '@angular/core';
+import { Service, computed, effect, inject, signal } from '@angular/core';
 import { PlayableSound, SoundPlayer } from '../../../core/audio/sound-player';
 import { SoundChannel } from '../../../core/audio/volume';
 import { I18n } from '../../../core/i18n/i18n';
 import { ScreenWakeLock } from '../../../core/wake-lock/screen-wake-lock';
+import { MediaState, TrainingMedia } from '../../music/services/training-media';
 import { LogEntry } from '../../training-log/model/log-entry';
 import { TrainingLog } from '../../training-log/services/training-log';
 import { StationPosition } from '../model/round-layout';
@@ -24,6 +25,8 @@ import { StepTitles } from './step-titles';
 const TICK_MS = 50;
 /** Cues overdue by more than this (e.g. after the browser throttled the page) are skipped. */
 const LATE_TOLERANCE_SECONDS = 1.5;
+/** Going back this soon after something started leads to what was before it, as in music apps. */
+const GO_BACK_SECONDS = 3;
 
 /** Everything else is said, or stands in for something said. */
 const SIGNAL_CUES: readonly CueKind[] = [
@@ -47,6 +50,7 @@ export class TimerSession {
   private readonly stepTitles = inject(StepTitles);
   private readonly wakeLock = inject(ScreenWakeLock);
   private readonly log = inject(TrainingLog);
+  private readonly media = inject(TrainingMedia);
   private readonly i18n = inject(I18n);
 
   private readonly _status = signal<SessionStatus>('idle');
@@ -109,6 +113,17 @@ export class TimerSession {
       : undefined;
   });
 
+  private readonly mediaState = computed<MediaState>(() => {
+    switch (this._status()) {
+      case 'running':
+        return this.phase()?.kind === 'rest' || this.part()?.kind === 'break' ? 'break' : 'round';
+      case 'paused':
+        return 'paused';
+      default:
+        return 'off';
+    }
+  });
+
   private elapsedBeforeResume = 0;
   private resumedAt = 0;
   private nextCueIndex = 0;
@@ -122,6 +137,10 @@ export class TimerSession {
   private trainingResumedAt = 0;
   private roundsDone = 0;
 
+  constructor() {
+    effect(() => this.media.follow(this.mediaState()));
+  }
+
   /**
    * Starts a new training. Call this directly from a tap handler: mobile browsers only allow audio
    * that was unlocked by a user gesture. Without one, `fromTap` has to be false: the training then
@@ -130,6 +149,16 @@ export class TimerSession {
   async start(program: SessionProgram, { fromTap = true } = {}): Promise<void> {
     this.stop();
     this.player.unlock();
+    this.media.unlock({
+      play: () => {
+        if (this._status() === 'paused') {
+          this.togglePause();
+        }
+      },
+      pause: () => this.pause(),
+      next: () => this.skipPhase(),
+      previous: () => this.goBack(),
+    });
     const runId = this.runId;
     const parts = buildSessionParts(program, (step) => this.stepTitles.of(step));
     this._program.set(program);
@@ -203,6 +232,21 @@ export class TimerSession {
       return;
     }
     this.skipTo(phase.end, plan);
+  }
+
+  /** Starts the current round or break again or, right at its start, the one before it. */
+  goBack(): void {
+    const plan = this.plan();
+    const phase = this.phase();
+    if (!plan || !phase || !this.isActive()) {
+      return;
+    }
+    const isAtStart = this._elapsed() - phase.start < GO_BACK_SECONDS;
+    const previous = isAtStart ? plan.phases[plan.phases.indexOf(phase) - 1] : undefined;
+    const start = (previous ?? phase).start;
+    this.player.silence();
+    this.nextCueIndex = 0;
+    this.skipTo(start, plan);
   }
 
   /** Jumps to the start of the next round. Returns `false` if this is the last one. */
@@ -360,6 +404,7 @@ export class TimerSession {
     if (!program) {
       return;
     }
+    const plannedRounds = this._parts().reduce((total, part) => total + part.plan.rounds, 0);
     const title =
       program.kind === 'workout'
         ? program.workout.name
@@ -370,8 +415,9 @@ export class TimerSession {
         source: program.kind,
         title,
         seconds: this.trainedSeconds() - overdue,
-        rounds: this.roundsDone,
-        plannedRounds: this._parts().reduce((total, part) => total + part.plan.rounds, 0),
+        // Going back repeats rounds.
+        rounds: Math.min(this.roundsDone, plannedRounds),
+        plannedRounds,
       }),
     );
   }

@@ -2,6 +2,7 @@ import { DOCUMENT, Service, inject } from '@angular/core';
 import { AudioStore } from '../../../core/storage/audio-store';
 import { LocalStorage } from '../../../core/storage/local-storage';
 import { RestoreNotice } from '../../../core/storage/restore-notice';
+import { isOwnSoundId } from '../../sound-timer/sounds/sound-catalog';
 import {
   Backup,
   BackupContents,
@@ -71,7 +72,8 @@ export class Backups {
       await this.deleteAudio(added);
       throw error;
     }
-    await this.deleteAudio(before.filter((id) => !sounds.has(id)));
+    // Music is stored there as well. It isn't part of backups, so it stays.
+    await this.deleteAudio(before.filter((id) => isOwnSoundId(id) && !sounds.has(id)));
     this.notice.set();
     // The running app still has the previous data in memory.
     this.document.location.assign(this.document.baseURI);

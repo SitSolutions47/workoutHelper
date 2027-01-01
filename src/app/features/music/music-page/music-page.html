@@ -1,0 +1,144 @@
+<app-page-header [heading]="t().music.heading" backLink="/settings" />
+
+<main class="page">
+  <section class="stack" aria-labelledby="own-heading">
+    <h2 id="own-heading" class="section-heading">{{ t().music.own }}</h2>
+    <p class="hint">{{ t().music.ownHint }}</p>
+    <input
+      #files
+      type="file"
+      accept="audio/*,.mp3,.m4a,.aac,.ogg,.opus,.flac,.wav"
+      multiple
+      hidden
+      (change)="add(files)"
+    />
+    <button
+      type="button"
+      class="button button--primary"
+      [disabled]="isAdding() || library.isFull()"
+      (click)="files.click()"
+    >
+      <app-icon name="add" />
+      {{ isAdding() ? t().music.adding : t().music.add }}
+    </button>
+    <p class="error-text" role="status">{{ problem() }}</p>
+
+    @if (tracks().length > 0) {
+      @let settings = library.settings();
+      <div class="card stack">
+        <label class="toggle-row">
+          <span>{{ t().music.during }}</span>
+          <input
+            #isOn
+            type="checkbox"
+            role="switch"
+            class="switch"
+            [checked]="settings.isOn"
+            (change)="library.change({ isOn: isOn.checked })"
+          />
+        </label>
+        @if (settings.isOn) {
+          <app-stepper
+            [label]="t().settings.volume"
+            [value]="settings.volume"
+            (valueChange)="library.change({ volume: $event })"
+            [min]="limits.volume.min"
+            [max]="limits.volume.max"
+            [step]="limits.volume.step"
+            [format]="formatPercent"
+            [valueText]="t().settings.volumeText"
+          />
+          <app-select-field
+            [label]="t().music.breaks"
+            [options]="breakOptions()"
+            [value]="settings.breaks"
+            (valueChange)="library.change({ breaks: $event })"
+          />
+          <label class="toggle-row">
+            <span>{{ t().music.shuffle }}</span>
+            <input
+              #shuffle
+              type="checkbox"
+              role="switch"
+              class="switch"
+              [checked]="settings.shuffle"
+              (change)="library.change({ shuffle: shuffle.checked })"
+            />
+          </label>
+          <p class="hint">{{ t().music.duringHint }}</p>
+        }
+      </div>
+
+      <p class="hint">{{ total() }}</p>
+      <ul class="list" role="list">
+        @for (item of tracks(); track item.track.id) {
+          <li class="entry track">
+            <span class="track-text">
+              <span class="track-name">{{ item.track.name }}</span>
+              <span class="entry-meta">{{ item.length }}</span>
+            </span>
+            <button
+              type="button"
+              class="icon-button"
+              [attr.aria-label]="t().music.delete(item.track.name)"
+              (click)="remove(item.track)"
+            >
+              <app-icon name="delete" />
+            </button>
+          </li>
+        }
+      </ul>
+      @if (library.isFull()) {
+        <p class="hint">{{ t().music.full }}</p>
+      }
+    }
+  </section>
+
+  <section class="card stack" aria-labelledby="apps-heading">
+    <h2 id="apps-heading" class="section-heading">{{ t().music.apps }}</h2>
+    <p class="hint">{{ t().music.appsHint }}</p>
+    @if (otherApps.canLower) {
+      <label class="toggle-row">
+        <span>{{ t().music.lower }}</span>
+        <input
+          #lower
+          type="checkbox"
+          role="switch"
+          class="switch"
+          [checked]="otherApps.isOn()"
+          (change)="otherApps.setOn(lower.checked)"
+        />
+      </label>
+    } @else {
+      <p class="hint">{{ t().music.cannotLower }}</p>
+    }
+    <label class="field">
+      <span>{{ t().music.playlist }}</span>
+      <input
+        class="text-input"
+        type="url"
+        inputmode="url"
+        autocomplete="off"
+        enterkeyhint="done"
+        placeholder="https://music.youtube.com/…"
+        [formField]="linkForm.link"
+        [attr.aria-invalid]="linkError()"
+        [attr.aria-describedby]="linkError() ? 'link-error' : 'link-hint'"
+        (change)="saveLink()"
+      />
+    </label>
+    @if (linkError()) {
+      <p id="link-error" class="error-text">{{ t().music.linkInvalid }}</p>
+    } @else {
+      <p id="link-hint" class="hint">{{ t().music.linkHint }}</p>
+    }
+    @if (savedLink(); as saved) {
+      <a class="button button--secondary" [href]="saved.link" target="_blank" rel="noopener">
+        <app-icon name="music" />
+        {{ t().music.open(saved.app) }}
+      </a>
+    }
+  </section>
+
+  <app-confirm-dialog />
+</main>

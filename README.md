@@ -63,6 +63,25 @@ offline), as a file through the system's share menu (Bluetooth, Quick Share, Air
 Files include the own sounds that are used; QR codes and links don't. Nothing is uploaded: the link
 carries the data in its fragment.
 
+### Weekly plan
+
+Saved timers, workouts or own entries for each day of the week, with an optional time. Today's
+trainings are on the start page, can be started there, and are marked as done once they are in the
+log. Reminders come from the phone's calendar: the plan can be exported as an iCalendar file with
+weekly events, which also works while the app is closed.
+
+### Music
+
+Own songs play during trainings: quieter while something is announced and, if wanted, in breaks. They
+are kept in IndexedDB and aren't part of backups. Music from YouTube Music, Spotify and others keeps
+playing next to the timer, see the notes below; a link to a playlist can be put on the start page.
+
+### Remote and headset
+
+Bluetooth presenters, media remotes, page turners and keyboards start, pause, skip and go back. Any
+other button can be assigned by pressing it. Headset buttons work while the app plays own music, or
+after turning them on in the settings.
+
 ### Backup
 
 Everything lives on the device only. The settings lead to a page that saves all of it — favorites,
@@ -137,6 +156,9 @@ src/app/
   features/
     home/        start page for single timers
     settings/    language, volumes, theme, updates
+    weekly-plan/ trainings by day of the week, calendar export
+    music/       own songs, and the audio element that plays during a training
+    remote/      keys of Bluetooth remotes, and what they do
     backup/      saving and restoring everything as a file
     sound-timer/ timers and workouts
       model/       settings, workouts, validation, and the pure timer-plan builder
@@ -193,6 +215,13 @@ bells have separate volumes; what counts is what a sound is used for, not what i
 - Cues that come due while the page was throttled in the background are skipped rather than fired
   as a burst when the page comes back.
 - On iPhones, the hardware silent switch mutes Web Audio. Ring mode must be on.
+- Bells and callouts are played with Web Audio, which phones mix with the music of other apps. Only on
+  Android can a web app make that music quieter: Chrome asks for it ("may duck") while an audio file of
+  up to 5 seconds plays, so a silent one goes along with every sound (`core/audio/other-apps-audio.ts`).
+  A longer file, such as own music, stops the other app instead.
+- Browsers pass headset buttons on only while an audio file longer than 5 seconds plays. Without own
+  music that is a silent one, which also stops other apps, so it's off by default.
+- Volume keys never reach a website. Camera shutter remotes send those, so they can't be used.
 - Voice control uses the browser's Web Speech API: Chrome, Edge and Safari support it, Firefox
   doesn't. Chrome sends the audio to Google's speech service, so it needs a network connection.
   The microphone needs a secure context (https or localhost) and the user's permission.

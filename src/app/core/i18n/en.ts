@@ -56,6 +56,9 @@ export const en: Translations = {
     },
   },
   pageTitles: {
+    plan: 'Weekly plan',
+    music: 'Music',
+    remote: 'Remote & headset',
     home: 'Timer',
     settings: 'Settings',
     timer: 'Set up timer',
@@ -88,11 +91,127 @@ export const en: Translations = {
     listener: 'Active Listener',
     listenerSummary: 'Control timers, workouts and a stopwatch by voice',
   },
+  plan: {
+    heading: 'Weekly plan',
+    summary: 'Plan trainings for every week, with reminders',
+    hint: 'Plan what you train on which day. Today’s training then shows up on the start page.',
+    days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+    today: 'Today',
+    todayHeading: 'Planned for today',
+    addFor: (day: string) => `Plan a training on ${day}`,
+    addTitle: 'Plan a training',
+    editTitle: 'Planned training',
+    training: 'Training',
+    other: 'Something else …',
+    otherGroup: 'Without a timer',
+    titleLabel: 'Name',
+    titlePlaceholder: 'e.g. club training or running',
+    titleRequired: 'Please enter a name.',
+    untitled: 'Training',
+    day: 'Day',
+    time: 'Time (optional)',
+    at: (time: string) => time,
+    removed: (title: string) => `“${title}” removed from the plan.`,
+    done: 'Done',
+    log: 'Log it',
+    logLabel: (title: string) => `Add ${title} to the training log`,
+    reminders: 'Reminders',
+    remindersHint:
+      'Your calendar reminds you, even while the app is closed. Open the file and add the events. After changing the plan, do this once more.',
+    remindMe: 'Remind me',
+    reminderText: (minutes: number) =>
+      minutes === 0
+        ? 'At the start'
+        : minutes < 60
+          ? `${minutes} min before`
+          : `${minutes / 60} h before`,
+    toCalendar: 'Add to calendar',
+    withoutTime: (count: number) =>
+      count === 1
+        ? 'One training has no time, so it isn’t added to the calendar.'
+        : `${count} trainings have no time, so they aren’t added to the calendar.`,
+  },
   install: {
     heading: 'Install the app',
     share: 'Tap “Share” in your browser (it may be in the “•••” menu)',
     addToHomeScreen: 'Choose “Add to Home Screen”',
     confirm: 'Confirm with “Add”',
+  },
+  remote: {
+    heading: 'Remote & headset',
+    summary: 'Start, pause and skip with Bluetooth buttons',
+    intro:
+      'Connect the remote in your device’s Bluetooth settings. Presenters, media buttons, page turner pedals and keyboards usually work right away.',
+    buttons: 'Buttons',
+    press: 'Press a button on your remote to see what it does.',
+    pressed: (key) => `Pressed: ${key}. During a training, this button does:`,
+    actionFor: (key) => `Function of the ${key} button`,
+    actions: {
+      toggle: 'Start and pause',
+      skip: 'Skip',
+      back: 'Back to the start of the round',
+    },
+    keys: {
+      ' ': 'Space',
+      Enter: 'Enter',
+      ArrowLeft: 'Left arrow',
+      ArrowRight: 'Right arrow',
+      ArrowUp: 'Up arrow',
+      ArrowDown: 'Down arrow',
+      PageUp: 'Page up',
+      PageDown: 'Page down',
+      Escape: 'Esc',
+      MediaPlayPause: 'Play/pause',
+      MediaPlay: 'Play',
+      MediaPause: 'Pause',
+      MediaTrackNext: 'Next track',
+      MediaTrackPrevious: 'Previous track',
+    },
+    assigned: 'Your choices',
+    reset: 'Reset',
+    headset: 'Headset buttons',
+    headsetToggle: 'Control the timer with the headset',
+    headsetHint:
+      'Play/pause pauses the timer, “next track” skips. With your own music this always works. Without it, this setting stops music from other apps when a training starts.',
+    limits:
+      'Camera shutter remotes and volume buttons don’t work, because browsers don’t pass them on.',
+  },
+  music: {
+    heading: 'Music',
+    summary: 'Your own music during trainings, quieter for callouts',
+    own: 'Your music',
+    ownHint:
+      'The songs play during trainings. They stay on this device and aren’t part of a backup.',
+    add: 'Add songs',
+    adding: 'Adding songs …',
+    added: (count) => (count === 1 ? '1 song added.' : `${count} songs added.`),
+    unplayable: (names) =>
+      `Your browser can’t play these files: ${names}. Copy-protected downloads from music apps don’t work.`,
+    storageFull: 'The storage is full. Not all songs were added.',
+    full: 'There is no room for more songs. Delete others first.',
+    total: (count, duration, megabytes) =>
+      `${count === 1 ? '1 song' : `${count} songs`}, ${duration}, ${megabytes} MB`,
+    delete: (name) => `Delete “${name}”`,
+    deleteTitle: (name) => `Delete “${name}”?`,
+    deleteText: 'The song is only removed from this app.',
+    during: 'Play during trainings',
+    duringHint: 'The music gets quieter for callouts and signals by itself.',
+    breaks: 'In breaks',
+    breakModes: { same: 'Same volume', quiet: 'Quieter', off: 'Off' },
+    shuffle: 'Shuffle',
+    next: 'Next song',
+    muted: 'Music off',
+    apps: 'YouTube Music, Spotify & others',
+    appsHint:
+      'Start your music there first, then the timer here. Callouts and signals play on top of it. Turn off your own music and headset control for that.',
+    lower: 'Other apps quieter for callouts',
+    cannotLower:
+      'This app can’t make music from other apps quieter here. If callouts get lost, turn them up in the settings.',
+    playlist: 'Link to your playlist',
+    linkHint: 'You can then open it right from the start page.',
+    linkInvalid: 'Enter a link that starts with https://.',
+    open: (app) => `Open ${app}`,
+    openSummary: 'Your playlist for training',
   },
   settings: {
     heading: 'Settings',

@@ -1,4 +1,4 @@
-import { Component, computed, inject, viewChild } from '@angular/core';
+import { Component, DestroyRef, computed, inject, viewChild } from '@angular/core';
 import { form } from '@angular/forms/signals';
 import { formatClock } from '../../../core/format/format-clock';
 import { I18n } from '../../../core/i18n/i18n';
@@ -6,6 +6,7 @@ import { Toaster } from '../../../core/toast/toaster';
 import { Icon } from '../../../shared/icon/icon';
 import { OptionsMenu } from '../../../shared/options-menu/options-menu';
 import { PageHeader } from '../../../shared/page-header/page-header';
+import { RemoteControl } from '../../remote/services/remote-control';
 import { ShareDialog } from '../../share/share-dialog/share-dialog';
 import { DetailsDialog } from '../details-dialog/details-dialog';
 import { Favorite } from '../model/favorite';
@@ -53,6 +54,10 @@ export class TimerSetup {
   private readonly saveMenu = viewChild.required(OptionsMenu);
   private readonly detailsDialog = viewChild.required(DetailsDialog);
   private readonly shareDialog = viewChild.required(ShareDialog);
+
+  constructor() {
+    inject(DestroyRef).onDestroy(inject(RemoteControl).connectStart(() => this.start()));
+  }
 
   protected start(): void {
     if (this.settingsForm().valid()) {

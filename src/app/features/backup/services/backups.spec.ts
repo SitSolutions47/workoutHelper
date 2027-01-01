@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AudioStore } from '../../../core/storage/audio-store';
 import { RestoreNotice } from '../../../core/storage/restore-notice';
+import { MusicLibrary } from '../../music/services/music-library';
 import { DEFAULT_TIMER_SETTINGS } from '../../sound-timer/model/timer-settings';
 import { Favorites } from '../../sound-timer/services/favorites';
 import { SoundLibrary } from '../../sound-timer/services/sound-library';
@@ -97,6 +98,21 @@ describe('Backups', () => {
     expect([...new Uint8Array(audio.data.get(soundId) ?? new ArrayBuffer())]).toEqual([1, 2, 250]);
     expect(TestBed.inject(RestoreNotice).take()).toBe(true);
     expect(TestBed.inject(RestoreNotice).take()).toBe(false);
+  });
+
+  it('leaves music out, and keeps it when restoring', async () => {
+    const song = { id: 'music.1', name: 'Lied', seconds: 200, bytes: 3 };
+    localStorage.setItem('workout-helper.music.tracks.v1', JSON.stringify([song]));
+    audio.data.set(song.id, new ArrayBuffer(3));
+    startApp();
+    const backup = await createBackup();
+    expect(Object.keys(backup.values)).not.toContain('music.tracks.v1');
+    expect(backup.sounds.size).toBe(0);
+
+    await TestBed.inject(Backups).restore(backup);
+    startApp();
+    expect(TestBed.inject(MusicLibrary).tracks()).toEqual([song]);
+    expect(audio.data.has(song.id)).toBe(true);
   });
 
   it('replaces what was there, but keeps what belongs to the device', async () => {

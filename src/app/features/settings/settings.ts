@@ -60,14 +60,16 @@ import {
         </button>
       </section>
 
-      <a class="card link" routerLink="/sounds">
-        <app-icon name="sound-wave" />
-        <span class="link-text">
-          <span class="section-heading">{{ t().ownSounds.heading }}</span>
-          <span class="hint">{{ t().ownSounds.summary }}</span>
-        </span>
-        <app-icon name="chevron-right" />
-      </a>
+      @for (page of audioPages(); track page.link) {
+        <a class="card link" [routerLink]="page.link">
+          <app-icon [name]="page.icon" />
+          <span class="link-text">
+            <span class="section-heading">{{ page.heading }}</span>
+            <span class="hint">{{ page.summary }}</span>
+          </span>
+          <app-icon name="chevron-right" />
+        </a>
+      }
 
       <fieldset class="card options">
         <legend class="section-heading">{{ t().settings.theme }}</legend>
@@ -250,6 +252,15 @@ export class Settings {
   protected readonly languageNames = LANGUAGE_NAMES;
   protected readonly themePreferences = THEME_PREFERENCES;
   protected readonly themeAccents = THEME_ACCENTS;
+
+  protected readonly audioPages = computed(() => {
+    const t = this.t();
+    return [
+      { link: '/sounds', icon: 'sound-wave', ...t.ownSounds },
+      { link: '/music', icon: 'music', ...t.music },
+      { link: '/remote', icon: 'remote', ...t.remote },
+    ] as const;
+  });
 
   protected readonly updateText = computed(() => {
     const t = this.t().settings;

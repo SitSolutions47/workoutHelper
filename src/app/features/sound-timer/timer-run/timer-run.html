@@ -89,6 +89,10 @@
     </div>
   </div>
 
+  @if (music.isActive() && status() !== 'finished') {
+    <app-music-bar />
+  }
+
   <div class="controls">
     @switch (status()) {
       @case ('loading') {

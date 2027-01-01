@@ -3,6 +3,7 @@ import { fromBase64, toBase64 } from '../../../core/files/base64';
 import { asRecord, parseList } from '../../../core/storage/parse';
 import { RESTORE_NOTICE_KEY } from '../../../core/storage/restore-notice';
 import { UPDATING_KEY } from '../../../core/update/app-update';
+import { MUSIC_TRACKS_KEY } from '../../music/services/music-library';
 import { parseFavorite } from '../../sound-timer/model/favorite';
 import { parseWorkout } from '../../sound-timer/model/workout';
 import { FAVORITES_KEY } from '../../sound-timer/services/favorites';
@@ -20,6 +21,8 @@ const FORMAT_VERSION = 1;
 /** Only make sense on the device they come from. */
 const DEVICE_KEYS: readonly string[] = [
   INSTALL_HINT_DISMISSED_KEY,
+  // The files would make backups far too large.
+  MUSIC_TRACKS_KEY,
   RESTORE_NOTICE_KEY,
   UPDATING_KEY,
 ];

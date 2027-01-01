@@ -63,6 +63,9 @@ export const de = {
     },
   },
   pageTitles: {
+    plan: 'Wochenplan',
+    music: 'Musik',
+    remote: 'Fernbedienung & Headset',
     home: 'Timer',
     settings: 'Einstellungen',
     timer: 'Timer einstellen',
@@ -95,11 +98,128 @@ export const de = {
     listener: 'Active Listener',
     listenerSummary: 'Timer, Workouts und Stoppuhr per Sprache steuern',
   },
+  plan: {
+    heading: 'Wochenplan',
+    summary: 'Trainings für jede Woche planen, mit Erinnerung',
+    hint: 'Plane, was du an welchem Tag trainierst. Das Training von heute steht dann auf der Startseite.',
+    days: ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'],
+    today: 'Heute',
+    todayHeading: 'Heute geplant',
+    addFor: (day: string) => `Training am ${day} planen`,
+    addTitle: 'Training planen',
+    editTitle: 'Geplantes Training',
+    training: 'Training',
+    other: 'Eigener Eintrag …',
+    otherGroup: 'Ohne Timer',
+    titleLabel: 'Name',
+    titlePlaceholder: 'z. B. Vereinstraining oder Laufen',
+    titleRequired: 'Bitte gib einen Namen ein.',
+    untitled: 'Training',
+    day: 'Tag',
+    time: 'Uhrzeit (optional)',
+    at: (time: string) => `${time} Uhr`,
+    removed: (title: string) => `„${title}“ aus dem Plan entfernt.`,
+    done: 'Erledigt',
+    log: 'Eintragen',
+    logLabel: (title: string) => `${title} ins Protokoll eintragen`,
+    reminders: 'Erinnerungen',
+    remindersHint:
+      'Dein Kalender erinnert dich, auch wenn die App geschlossen ist. Öffne dafür die Datei und füge die Termine hinzu. Nach einer Änderung am Plan machst du das noch einmal.',
+    remindMe: 'Erinnern',
+    reminderText: (minutes: number) =>
+      minutes === 0
+        ? 'Zum Beginn'
+        : minutes < 60
+          ? `${minutes} Min. vorher`
+          : `${minutes / 60} Std. vorher`,
+    toCalendar: 'In den Kalender übernehmen',
+    withoutTime: (count: number) =>
+      count === 1
+        ? 'Ein Training hat keine Uhrzeit und kommt deshalb nicht in den Kalender.'
+        : `${count} Trainings haben keine Uhrzeit und kommen deshalb nicht in den Kalender.`,
+  },
   install: {
     heading: 'App installieren',
     share: 'Tippe im Browser auf „Teilen“ (evtl. im Menü „•••“)',
     addToHomeScreen: 'Wähle „Zum Home-Bildschirm“',
     confirm: 'Bestätige mit „Hinzufügen“',
+  },
+  remote: {
+    heading: 'Fernbedienung & Headset',
+    summary: 'Timer mit Bluetooth-Tasten starten, pausieren und überspringen',
+    intro:
+      'Verbinde die Fernbedienung in den Bluetooth-Einstellungen deines Geräts. Presenter, Medientasten, Blätterpedale und Tastaturen funktionieren meist sofort.',
+    buttons: 'Tasten',
+    press: 'Drücke eine Taste auf deiner Fernbedienung, um zu sehen, was sie macht.',
+    pressed: (key: string) => `Gedrückt: ${key}. Im Training macht diese Taste:`,
+    actionFor: (key: string) => `Funktion der Taste ${key}`,
+    actions: {
+      toggle: 'Start und Pause',
+      skip: 'Überspringen',
+      back: 'Zurück zum Anfang der Runde',
+    },
+    keys: {
+      ' ': 'Leertaste',
+      Enter: 'Enter',
+      ArrowLeft: 'Pfeil links',
+      ArrowRight: 'Pfeil rechts',
+      ArrowUp: 'Pfeil hoch',
+      ArrowDown: 'Pfeil runter',
+      PageUp: 'Bild hoch',
+      PageDown: 'Bild runter',
+      Escape: 'Esc',
+      MediaPlayPause: 'Wiedergabe/Pause',
+      MediaPlay: 'Wiedergabe',
+      MediaPause: 'Pause',
+      MediaTrackNext: 'Nächster Titel',
+      MediaTrackPrevious: 'Vorheriger Titel',
+    } as Readonly<Record<string, string | undefined>>,
+    assigned: 'Selbst festgelegt',
+    reset: 'Zurücksetzen',
+    headset: 'Headset-Tasten',
+    headsetToggle: 'Timer mit dem Headset steuern',
+    headsetHint:
+      'Wiedergabe/Pause hält den Timer an, „Nächster Titel“ überspringt. Mit eigener Musik geht das immer. Ohne sie stoppt diese Einstellung beim Start die Musik anderer Apps.',
+    limits:
+      'Auslöser für Handykameras und Lautstärketasten funktionieren nicht, weil Browser sie nicht weitergeben.',
+  },
+  music: {
+    heading: 'Musik',
+    summary: 'Eigene Musik im Training, leiser bei Ansagen',
+    own: 'Eigene Musik',
+    ownHint:
+      'Die Lieder spielen im Training. Sie bleiben auf diesem Gerät und sind nicht im Backup enthalten.',
+    add: 'Lieder hinzufügen',
+    adding: 'Lieder werden hinzugefügt …',
+    added: (count: number) =>
+      count === 1 ? '1 Lied hinzugefügt.' : `${count} Lieder hinzugefügt.`,
+    unplayable: (names: string) =>
+      `Diese Dateien kann dein Browser nicht abspielen: ${names}. Kopiergeschützte Downloads aus Musik-Apps gehen nicht.`,
+    storageFull: 'Der Speicher ist voll. Nicht alle Lieder wurden hinzugefügt.',
+    full: 'Mehr Lieder passen nicht. Lösche zuerst andere.',
+    total: (count: number, duration: string, megabytes: number) =>
+      `${count === 1 ? '1 Lied' : `${count} Lieder`}, ${duration}, ${megabytes} MB`,
+    delete: (name: string) => `„${name}“ löschen`,
+    deleteTitle: (name: string) => `„${name}“ löschen?`,
+    deleteText: 'Das Lied wird nur aus dieser App entfernt.',
+    during: 'Im Training spielen',
+    duringHint: 'Bei Ansagen und Signalen wird die Musik automatisch leiser.',
+    breaks: 'In Pausen',
+    breakModes: { same: 'Gleich laut', quiet: 'Leiser', off: 'Aus' },
+    shuffle: 'Zufällige Reihenfolge',
+    next: 'Nächstes Lied',
+    muted: 'Musik aus',
+    apps: 'YouTube Music, Spotify & Co.',
+    appsHint:
+      'Starte dort zuerst deine Musik und dann hier den Timer. Ansagen und Signale sind zusätzlich zu hören. Schalte dafür eigene Musik und Headset-Steuerung aus.',
+    lower: 'Andere Apps bei Ansagen leiser',
+    cannotLower:
+      'Die Musik anderer Apps kann diese App hier nicht leiser machen. Stell die Ansagen in den Einstellungen lauter, wenn sie untergehen.',
+    playlist: 'Link zu deiner Playlist',
+    linkHint: 'Dann öffnest du sie direkt von der Startseite aus.',
+    linkInvalid: 'Gib einen Link ein, der mit https:// beginnt.',
+    open: (app: string) => `${app} öffnen`,
+    openSummary: 'Deine Playlist fürs Training',
   },
   settings: {
     heading: 'Einstellungen',

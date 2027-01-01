@@ -1,6 +1,7 @@
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList } from '@angular/cdk/drag-drop';
 import {
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -22,6 +23,7 @@ import { Icon } from '../../../shared/icon/icon';
 import { LongPress } from '../../../shared/long-press/long-press';
 import { MenuOption, OptionsMenu } from '../../../shared/options-menu/options-menu';
 import { PageHeader } from '../../../shared/page-header/page-header';
+import { RemoteControl } from '../../remote/services/remote-control';
 import { ShareDialog } from '../../share/share-dialog/share-dialog';
 import { DetailsDialog } from '../details-dialog/details-dialog';
 import { FavoritePicker } from '../favorite-picker/favorite-picker';
@@ -120,6 +122,7 @@ export class WorkoutEditor {
   private readonly detailsDialog = viewChild.required(DetailsDialog);
 
   constructor() {
+    inject(DestroyRef).onDestroy(inject(RemoteControl).connectStart(() => this.start()));
     effect(() => {
       const details = this.details();
       const workout = untracked(this.workout);
