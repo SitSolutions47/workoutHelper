@@ -50,7 +50,8 @@ menu. Favorites and workouts can be put into groups and sorted by drag and drop,
 
 Every timer or workout that ran for at least 30 seconds is logged automatically, with the time
 actually trained and the rounds done. Notes, effort and own details (e.g. weight) can be added, and
-other trainings can be entered by hand. Active Listener sessions aren't logged.
+other trainings can be entered by hand. Of the Active Listener, only workouts from its log mode are
+logged, with every set; they can be edited and exported, one by one or all at once.
 
 ### Own sounds
 
@@ -157,6 +158,36 @@ something by name, it's on already. Since people talk there, only phrases that h
 command count. Ending, starting over and starting something else need a „Stopp“ first. What the app
 says itself is taken out of what the microphone heard, so its own "Round 3 of 6" changes nothing.
 
+### Workout log (log mode of the Active Listener)
+
+Writes a workout down while it's done, mostly for resistance training: exercises, sets, and the
+times nobody wants to stop by hand. **Workout-Log** at the top of the Active Listener, or saying
+„Workout starten“ there, leads to it. Everything can be said in German and English, and mixed:
+
+| Say (German / English)                                                         | Does                                                                  |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| „Workout starten“, „Ende“ / "Start workout", "End"                             | Begins the workout, and saves it in the training log                  |
+| „Neue Übung Bankdrücken“ / "New exercise bench press"                          | The next exercise, or back to an earlier one                          |
+| „Warm-up Satz 10 mal 45 Kilo“ / "Warm-up set 10x45kg"                          | Warm-up set                                                           |
+| „Satz 5 mal 55 Kilo, 2 RIR“ / "Set 5x 55kg, 2 reps in reserve"                 | Working set, also with „RPE 8“; „Dropsatz“ for drop sets              |
+| „Satz 45 Sekunden“, „Satz 400 Meter in 1:30“ / "Set 45 seconds"                | By time (with a signal at the end), distance or calories              |
+| „Noch ein Satz“, „Satz 6 gleiches Gewicht“ / "Another set"                     | Takes over what isn't said from the set before                        |
+| „Weiter“ / "Next"                                                              | Starts a set without values; they can be said afterwards              |
+| „Pause“, „Satz fertig“, „Pause 2 Minuten“ / "Rest", "Done", "Rest 2 minutes"   | Ends the set and measures the break, with a signal if it has a length |
+| „4 Wiederholungen“, „1 RIR“, „Korrektur 6 mal 50 Kilo“ / "4 reps", "Correct …" | Completes or changes the last set                                     |
+| „Notiz enger Griff“, „Übung umbenennen in Dips“ / "Note …", "Rename …"         | Adds a note to the set or exercise, changes the exercise's name       |
+| „Satz löschen“, „Rückgängig“ / "Delete set", "Undo"                            | Takes something back                                                  |
+| „Workout fortsetzen“ / "Continue workout"                                      | Goes on after „Ende“                                                  |
+
+- A set lasts from „Satz …“ to „Pause“, or to the next set if nobody says „Pause“. Breaks are the
+  time in between, also between exercises
+- Common exercises are recognized even if the microphone got them slightly wrong, and so are the ones
+  used before; anything else is taken as it was heard
+- The workout survives closing the app. One that was forgotten ends with its last set
+- All of it works by tapping as well, and every set can be changed by hand, also later in the log
+- Export: a table (CSV, one row per set, which opens in Excel, Numbers and Google Sheets with the
+  separators of the app's language) with values, set duration and break; or as text to share
+
 ## Development
 
 ```bash
@@ -201,6 +232,10 @@ src/app/
     share/       QR codes, files and links for timers and workouts
     active-listener/ the voice-controlled timer and stopwatch
       services/    the clock (countdown, break, stopwatch with rounds)
+    workout-log/   its log mode
+      model/       pure: what was said, the workout as it grows, its description and export
+      services/    recording the workout, and carrying out commands
+      workout-log-page/, exercise-list/, set-dialog/, export-menu/  the screens
     voice-control/ voice commands on every page that takes them
       model/       pure parsers: durations, commands (German + English), names, the app's own speech
       services/    listening and general commands, commands for a running training

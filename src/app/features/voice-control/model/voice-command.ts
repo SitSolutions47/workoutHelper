@@ -1,3 +1,4 @@
+import { PhraseMatch, createPhraseFinder } from './phrase-finder';
 import { SpokenDuration, findSpokenDurations, numberValue, tokenize } from './spoken-duration';
 
 export type ClockMode = 'timer' | 'stopwatch';
@@ -42,6 +43,8 @@ export type VoiceCommand =
   /** Starts a saved timer or workout; `name` is what was said, as far as it was recognized. */
   | { readonly kind: 'start'; readonly name: string }
   | { readonly kind: 'start-last' }
+  /** Opens the log for sets and exercises; `starts` if a workout should start right away. */
+  | { readonly kind: 'log'; readonly starts: boolean }
   | { readonly kind: 'stop-listening' };
 
 type Keyword =
@@ -59,6 +62,7 @@ type Keyword =
   | 'start'
   | 'go'
   | 'last-timer'
+  | 'log-mode'
   | 'skip'
   | 'next-part'
   | 'extend'
@@ -192,6 +196,7 @@ const KEYWORD_PHRASES: Readonly<Record<Keyword, readonly string[]>> = {
     'quickstart',
     'quick start',
   ],
+  'log-mode': ['log modus', 'logmodus', 'log mode', 'workout log', 'workoutlog', 'zum log'],
   skip: ['überspringen', 'überspringe', 'überspring', 'skip'],
   'next-part': [
     'nächster teil',
@@ -300,33 +305,16 @@ const ROUNDS_WORDS: ReadonlySet<string> = new Set(['runden', 'rounds']);
 const TIMES_WORDS: ReadonlySet<string> = new Set(['mal', 'x', 'times']);
 const MAX_ROUNDS = 99;
 
-interface Phrase {
-  readonly words: readonly string[];
-  readonly keyword: Keyword;
-}
+/** "Workout starten" without a name is about logging one; with a name, it starts a saved one. */
+const LOG_WORDS: ReadonlySet<string> = new Set(['workout', 'training', 'log']);
+const LOG_START_WORDS: ReadonlySet<string> = new Set([
+  ...KEYWORD_PHRASES.start,
+  ...['neues', 'neue', 'new', 'mitschreiben'],
+]);
 
-interface KeywordMatch {
-  readonly keyword: Keyword;
-  /** Index of the first token. */
-  readonly start: number;
-  /** Index of the first token after the phrase. */
-  readonly end: number;
-}
+type KeywordMatch = PhraseMatch<Keyword>;
 
-/** Phrases by first word, longest first. */
-const PHRASES_BY_FIRST_WORD: ReadonlyMap<string, readonly Phrase[]> = (() => {
-  const map = new Map<string, Phrase[]>();
-  for (const [keyword, phrases] of Object.entries(KEYWORD_PHRASES) as [Keyword, string[]][]) {
-    for (const phrase of phrases) {
-      const words = phrase.split(' ');
-      map.set(words[0], [...(map.get(words[0]) ?? []), { words, keyword }]);
-    }
-  }
-  for (const phrases of map.values()) {
-    phrases.sort((a, b) => b.words.length - a.words.length);
-  }
-  return map;
-})();
+const findKeywords = createPhraseFinder(KEYWORD_PHRASES);
 
 /**
  * Reads a command from one recognized phrase, e.g. "Timer 3 Minuten", "Timer 3 Minuten, 1 Minute
@@ -369,6 +357,9 @@ export function parseVoiceCommand(
 
   if (has('stop-listening')) {
     return { kind: 'stop-listening' };
+  }
+  if (!strict && (has('log-mode') || startsLog(tokens))) {
+    return { kind: 'log', starts: !has('log-mode') };
   }
   if (has('last-timer')) {
     return { kind: 'start-last' };
@@ -478,20 +469,14 @@ export function parseVoiceCommand(
   return undefined;
 }
 
-function findKeywords(tokens: readonly string[]): KeywordMatch[] {
-  const matches: KeywordMatch[] = [];
-  for (let i = 0; i < tokens.length;) {
-    const phrase = PHRASES_BY_FIRST_WORD.get(tokens[i])?.find((candidate) =>
-      candidate.words.every((word, offset) => tokens[i + offset] === word),
-    );
-    if (phrase) {
-      matches.push({ keyword: phrase.keyword, start: i, end: i + phrase.words.length });
-      i += phrase.words.length;
-    } else {
-      i++;
-    }
-  }
-  return matches;
+function startsLog(tokens: readonly string[]): boolean {
+  return (
+    tokens.some((token) => LOG_WORDS.has(token)) &&
+    tokens.some((token) => LOG_START_WORDS.has(token)) &&
+    tokens.every(
+      (token) => LOG_WORDS.has(token) || LOG_START_WORDS.has(token) || SOFT_WORDS.has(token),
+    )
+  );
 }
 
 function withoutKeyword(tokens: readonly string[], matches: readonly KeywordMatch[]): string[] {

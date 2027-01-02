@@ -8,6 +8,7 @@ import { ScreenWakeLock } from '../../core/wake-lock/screen-wake-lock';
 import { DEFAULT_TIMER_SETTINGS } from '../sound-timer/model/timer-settings';
 import { Favorites } from '../sound-timer/services/favorites';
 import { TimerSession } from '../sound-timer/services/timer-session';
+import { WorkoutRecorder } from '../workout-log/services/workout-recorder';
 import { ActiveListener } from './active-listener';
 
 class RecognizerStub {
@@ -226,7 +227,7 @@ describe('ActiveListener', () => {
     await create();
 
     expect(element.querySelector('.listen-button')).toBeNull();
-    expect(text('.listen .error-text')).toContain('keine Spracherkennung');
+    expect(text('app-listen-card .error-text')).toContain('keine Spracherkennung');
   });
 
   it('stops listening when leaving the page', async () => {
@@ -256,6 +257,25 @@ describe('ActiveListener', () => {
     await hear('Starte Workout Tabata');
     expect(session.program()).toMatchObject({ kind: 'workout', workout: { name: 'Tabata' } });
     session.stop();
+  });
+
+  it('starts logging a workout, unless the clock has the word', async () => {
+    const recorder = TestBed.inject(WorkoutRecorder);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    await create();
+    await startListening();
+    await hear('Timer 3 Minuten');
+    await hear('Training starten');
+    await hear('Pause');
+    await hear('Training starten');
+    expect(text('.clock-label')).toBe('Timer · Runde 1');
+    expect(recorder.active()).toBeUndefined();
+    expect(navigate).not.toHaveBeenCalled();
+
+    await hear('Beenden');
+    await hear('Workout starten');
+    expect(recorder.active()).toBeDefined();
+    expect(navigate).toHaveBeenCalledWith('/listen/log', { replaceUrl: true });
   });
 
   it('asks back when a name is unknown or fits several', async () => {

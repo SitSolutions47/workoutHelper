@@ -1,10 +1,15 @@
 import { Component, DestroyRef, computed, effect, inject } from '@angular/core';
+import { Router } from '@angular/router';
 import { formatClock } from '../../core/format/format-clock';
 import { I18n } from '../../core/i18n/i18n';
 import { ScreenWakeLock } from '../../core/wake-lock/screen-wake-lock';
 import { Icon } from '../../shared/icon/icon';
 import { PageHeader } from '../../shared/page-header/page-header';
+import { CommandList } from '../voice-control/command-list/command-list';
+import { ListenCard } from '../voice-control/listen-card/listen-card';
 import { ClockCommand, VoiceControl } from '../voice-control/services/voice-control';
+import { WorkoutRecorder } from '../workout-log/services/workout-recorder';
+import { ListenerModes } from './listener-modes/listener-modes';
 import { ListenerClock } from './services/listener-clock';
 
 /**
@@ -13,7 +18,7 @@ import { ListenerClock } from './services/listener-clock';
  */
 @Component({
   selector: 'app-active-listener',
-  imports: [Icon, PageHeader],
+  imports: [CommandList, Icon, ListenCard, ListenerModes, PageHeader],
   providers: [ListenerClock],
   templateUrl: './active-listener.html',
   styleUrl: './active-listener.scss',
@@ -21,6 +26,8 @@ import { ListenerClock } from './services/listener-clock';
 export class ActiveListener {
   private readonly i18n = inject(I18n);
   private readonly wakeLock = inject(ScreenWakeLock);
+  private readonly router = inject(Router);
+  private readonly recorder = inject(WorkoutRecorder);
   protected readonly voice = inject(VoiceControl);
   protected readonly clock = inject(ListenerClock);
   protected readonly t = this.i18n.t;
@@ -167,15 +174,6 @@ export class ActiveListener {
     });
   }
 
-  protected toggleListening(): void {
-    if (this.voice.listening()) {
-      this.voice.stop();
-      return;
-    }
-    this.clock.prepare();
-    this.voice.start();
-  }
-
   protected togglePause(): void {
     this.control({ kind: this.clock.status() === 'paused' ? 'resume' : 'pause' });
   }
@@ -278,7 +276,26 @@ export class ActiveListener {
         );
       case 'next-part':
         return undefined;
+      case 'log':
+        return this.openLog(command.starts);
     }
+  }
+
+  /** "Workout starten" continues a paused clock, and otherwise logs a workout. */
+  private openLog(starts: boolean): string {
+    const t = this.t().workoutLog;
+    if (starts && this.clock.resume()) {
+      return this.t().listener.feedback.resumed;
+    }
+    if (starts && this.clock.status() === 'running') {
+      return this.t().listener.feedback.alreadyRunning;
+    }
+    if (starts) {
+      this.voice.confirm('high');
+      this.recorder.start();
+    }
+    void this.router.navigateByUrl('/listen/log', { replaceUrl: true });
+    return starts ? t.feedback.started : t.heading;
   }
 
   /** Repeats the started timer as understood, e.g. "Timer: 3 Minuten, Pause 1 Minute". */

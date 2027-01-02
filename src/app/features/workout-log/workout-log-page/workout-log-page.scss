@@ -1,0 +1,11 @@
+@use '../../active-listener/clock-card';
+
+:host {
+  display: block;
+}
+
+.saved {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}

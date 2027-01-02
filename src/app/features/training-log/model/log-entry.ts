@@ -1,4 +1,5 @@
 import { asNumber, asRecord, asText, parseList } from '../../../core/storage/parse';
+import { LoggedExercise, parseLoggedExercise } from '../../workout-log/model/logged-exercise';
 import { RoundPunches, parseRoundPunches } from '../../punch-counter/model/punches';
 
 export const LOG_LIMITS = {
@@ -16,6 +17,8 @@ export const LOG_LIMITS = {
 export const EFFORTS = [1, 2, 3, 4, 5] as const;
 export type Effort = (typeof EFFORTS)[number];
 
+const SOURCES = ['timer', 'workout', 'listener', 'manual'] as const;
+
 /** Something the user keeps track of, e.g. "Weight" with "72 kg". */
 export interface LogDetail {
   label: string;
@@ -26,7 +29,7 @@ export interface LogEntry {
   readonly id: string;
   /** When the training started, in epoch milliseconds. */
   readonly startedAt: number;
-  readonly source: 'timer' | 'workout' | 'manual';
+  readonly source: (typeof SOURCES)[number];
   readonly title: string;
   /** Time actually spent, without pauses and skipped parts. */
   readonly seconds: number;
@@ -40,6 +43,8 @@ export interface LogEntry {
   readonly details: readonly LogDetail[];
   /** Hits in each round, if they were counted. */
   readonly punches?: readonly RoundPunches[];
+  /** What was done in detail, if it was logged with the Active Listener. */
+  readonly exercises?: readonly LoggedExercise[];
 }
 
 export interface LogTotals {
@@ -108,7 +113,7 @@ export function parseLogEntry(value: unknown): LogEntry | undefined {
   return {
     id: record['id'],
     startedAt,
-    source: source === 'timer' || source === 'workout' ? source : 'manual',
+    source: SOURCES.find((known) => known === source) ?? 'manual',
     title: asText(record['title'], LOG_LIMITS.title),
     seconds: asNumber(record['seconds'], 0, 86_400) ?? 0,
     rounds: asNumber(record['rounds'], 0, 9999) ?? 0,
@@ -116,6 +121,9 @@ export function parseLogEntry(value: unknown): LogEntry | undefined {
     note: asText(record['note'], LOG_LIMITS.note),
     effort: EFFORTS.find((effort) => effort === record['effort']),
     details: parseList(record['details'], parseDetail).slice(0, LOG_LIMITS.details),
+    ...(record['exercises']
+      ? { exercises: parseList(record['exercises'], parseLoggedExercise) }
+      : {}),
     ...(record['punches'] ? { punches: parseList(record['punches'], parseRoundPunches) } : {}),
   };
 }

@@ -19,6 +19,9 @@ import { Icon } from '../../../shared/icon/icon';
 import { PageHeader } from '../../../shared/page-header/page-header';
 import { Stepper } from '../../../shared/stepper/stepper';
 import { PunchChart } from '../../punch-counter/punch-chart/punch-chart';
+import { ExerciseList } from '../../workout-log/exercise-list/exercise-list';
+import { ExportMenu } from '../../workout-log/export-menu/export-menu';
+import { LoggedExercise } from '../../workout-log/model/logged-exercise';
 import { EFFORTS, Effort, LOG_LIMITS, LogDetail, LogEntry } from '../model/log-entry';
 import { TrainingLog } from '../services/training-log';
 
@@ -40,7 +43,7 @@ const NEW_ENTRY_MINUTES = 60;
  */
 @Component({
   selector: 'app-log-entry-page',
-  imports: [FormField, Icon, PageHeader, PunchChart, Stepper],
+  imports: [ExerciseList, ExportMenu, FormField, Icon, PageHeader, PunchChart, Stepper],
   templateUrl: './log-entry-page.html',
   styleUrl: './log-entry-page.scss',
 })
@@ -86,6 +89,7 @@ export class LogEntryPage {
     () => this.model().details.length < LOG_LIMITS.details,
   );
   protected readonly punches = computed(() => this.log.find(this.entryId() ?? '')?.punches);
+  protected readonly exercises = computed(() => this.log.find(this.entryId() ?? '')?.exercises);
   protected readonly isSaved = computed(() => this.entryId() !== undefined);
   protected readonly noteCount = computed(() =>
     this.t().common.characterCount(this.model().note.length, LOG_LIMITS.note),
@@ -112,6 +116,17 @@ export class LogEntryPage {
   protected removeDetail(index: number): void {
     this.changeDetails((details) => details.filter((_, i) => i !== index));
     this.focusAfterRender('#details-heading');
+  }
+
+  protected changeExercises(exercises: readonly LoggedExercise[]): void {
+    this.log.update(this.entryId() ?? '', { exercises });
+  }
+
+  protected openExport(menu: ExportMenu): void {
+    const entry = this.log.find(this.entryId() ?? '');
+    if (entry) {
+      menu.open([entry]);
+    }
   }
 
   protected done(): void {

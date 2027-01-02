@@ -26,6 +26,22 @@ describe('parseVoiceCommand', () => {
     ]);
   });
 
+  it('begins a workout log, unless a name is said', () => {
+    const starts: VoiceCommand = { kind: 'log', starts: true };
+    expectCommands([
+      ['start workout', starts],
+      ['Workout starten', starts],
+      ['Starte ein neues Workout', starts],
+      ['Training mitschreiben', starts],
+      ['Workout Log', { kind: 'log', starts: false }],
+      ['Log-Modus', { kind: 'log', starts: false }],
+    ]);
+    expect(parseVoiceCommand('Starte Workout Tabata')).toMatchObject({ kind: 'start' });
+    expect(parseVoiceCommand('Das war ein gutes Workout')).toBeUndefined();
+    // During a training, it continues the paused one.
+    expect(parseVoiceCommand('Training starten', { strict: true })).toEqual({ kind: 'resume' });
+  });
+
   it('does not guess a missing unit', () => {
     expect(parseVoiceCommand('Timer 3')).toBeUndefined();
   });

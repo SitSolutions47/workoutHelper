@@ -26,6 +26,13 @@ export interface VoiceTarget {
   readonly strict: boolean;
   /** Says what to do first if nothing else can be started right now. */
   readonly busy?: () => string | undefined;
+  /**
+   * Commands only this page knows. They come before all others. Returns what was heard and the
+   * outcome, or `undefined` if it's none of them.
+   */
+  readonly interpret?: (
+    transcripts: readonly string[],
+  ) => { readonly heard: string; readonly message: string } | undefined;
   /** Carries out a command and describes the outcome; `undefined` if it means nothing here. */
   readonly execute: (command: ClockCommand) => string | undefined;
 }
@@ -189,7 +196,8 @@ export class VoiceControl {
       target,
     );
     if (outcome) {
-      this._feedback.set({ ...outcome, understood: true });
+      const { heard, message } = outcome;
+      this._feedback.set({ heard, message, understood: true });
     } else if (!target.strict && !heard.includes('')) {
       const message = this.t().listener.notUnderstood;
       this._feedback.set({ heard: heard[0], message, understood: false });
@@ -200,6 +208,10 @@ export class VoiceControl {
     transcripts: readonly string[],
     target: VoiceTarget,
   ): { heard: string; message: string } | undefined {
+    const special = target.interpret?.(transcripts);
+    if (special) {
+      return special;
+    }
     const { strict } = target;
     const commands = transcripts.flatMap((heard) => {
       const command = parseVoiceCommand(heard, { strict });

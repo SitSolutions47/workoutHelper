@@ -24,6 +24,7 @@ import { TimerStarter } from '../sound-timer/services/timer-starter';
 import { timerSegments } from '../sound-timer/workout-timeline/timeline-segments';
 import { WorkoutTimeline } from '../sound-timer/workout-timeline/workout-timeline';
 import { TodayPlan } from '../weekly-plan/today-plan/today-plan';
+import { WorkoutRecorder } from '../workout-log/services/workout-recorder';
 import { InstallHint } from './install-hint/install-hint';
 
 /** A timer that isn't a favorite. */
@@ -61,6 +62,7 @@ interface Tool {
 export class Home {
   private readonly presets = inject(TimerPresets);
   protected readonly favorites = inject(Favorites);
+  private readonly recorder = inject(WorkoutRecorder);
   private readonly starter = inject(TimerStarter);
   private readonly music = inject(MusicLibrary);
   private readonly toaster = inject(Toaster);
@@ -102,7 +104,12 @@ export class Home {
       { link: '/plan', icon: 'calendar', title: t.plan.heading, summary: t.plan.summary },
       { link: '/reaction', icon: 'bolt', title: t.reaction.heading, summary: t.reaction.summary },
       { link: '/sync', icon: 'devices', title: t.sync.heading, summary: t.sync.summary },
-      { link: '/listen', icon: 'mic', title: t.home.listener, summary: t.home.listenerSummary },
+      {
+        link: this.recorder.active() ? '/listen/log' : '/listen',
+        icon: 'mic',
+        title: t.home.listener,
+        summary: this.recorder.active() ? t.home.logRunning : t.home.listenerSummary,
+      },
     ];
   });
 

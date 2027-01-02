@@ -4,6 +4,8 @@ import { I18n } from '../../../core/i18n/i18n';
 import { Icon } from '../../../shared/icon/icon';
 import { PageHeader } from '../../../shared/page-header/page-header';
 import { totalPunches } from '../../punch-counter/model/punches';
+import { ExportMenu } from '../../workout-log/export-menu/export-menu';
+import { describeTotals } from '../../workout-log/model/describe-set';
 import {
   EFFORTS,
   LogEntry,
@@ -17,7 +19,7 @@ import { TrainingLog } from '../services/training-log';
 /** Start page of the training log: this week at a glance, then every training by month. */
 @Component({
   selector: 'app-log-page',
-  imports: [Icon, PageHeader, RouterLink],
+  imports: [ExportMenu, Icon, PageHeader, RouterLink],
   templateUrl: './log-page.html',
   styleUrl: './log-page.scss',
 })
@@ -71,6 +73,11 @@ export class LogPage {
     }));
   });
 
+  /** Trainings with exercises, which can be exported. */
+  protected readonly workoutLogs = computed(() =>
+    this.log.entries().filter((entry) => entry.exercises?.length),
+  );
+
   private describe(entry: LogEntry) {
     const t = this.t();
     const { date, time } = this.formats();
@@ -82,11 +89,16 @@ export class LogPage {
           : '';
     const hits = totalPunches(entry.punches ?? []);
     const punches = hits > 0 ? `${hits} ${t.punches.hits(hits)}` : '';
+    const sets = entry.exercises?.length
+      ? describeTotals(entry.exercises, t, { isShort: true })
+      : '';
     return {
       id: entry.id,
       title: entry.title || t.log.untitled,
       when: `${date.format(entry.startedAt)}, ${time.format(entry.startedAt)}`,
-      facts: [t.units.roughDuration(entry.seconds), rounds, punches].filter(Boolean).join(' · '),
+      facts: [t.units.roughDuration(entry.seconds), rounds, punches, sets]
+        .filter(Boolean)
+        .join(' · '),
       effort: entry.effort,
       effortText: entry.effort ? t.log.effortText(t.log.effortOptions[entry.effort]) : '',
       note: entry.note,

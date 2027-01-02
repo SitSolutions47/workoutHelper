@@ -1,0 +1,97 @@
+<app-page-header [heading]="t().listener.heading" backLink="/" />
+
+<main class="page">
+  <app-listener-modes />
+
+  @let status = display();
+  <section class="card clock-card clock-card--{{ status.tone }}" aria-labelledby="log-clock-label">
+    <h2 id="log-clock-label" class="clock-label">{{ status.label }}</h2>
+    <div class="clock" role="timer" aria-labelledby="log-clock-label">{{ status.clock }}</div>
+    <p class="clock-detail">{{ status.detail }}</p>
+    @if (total(); as text) {
+      <p class="clock-program">{{ text }}</p>
+    }
+  </section>
+  <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
+
+  <div class="controls">
+    @if (recorder.active()) {
+      @if (recorder.phase() === 'set') {
+        <button type="button" class="button button--secondary" (click)="run({ kind: 'rest' })">
+          <app-icon name="pause" />
+          {{ t().workoutLog.startRest }}
+        </button>
+      } @else {
+        <button type="button" class="button button--secondary" (click)="run({ kind: 'next' })">
+          <app-icon name="play" />
+          {{ t().workoutLog.startSet }}
+        </button>
+      }
+      <button type="button" class="button button--secondary" (click)="nameExercise()">
+        <app-icon name="add" />
+        {{ t().workoutLog.newExercise }}
+      </button>
+      <button type="button" class="button button--secondary" (click)="end()">
+        <app-icon name="stop" />
+        {{ t().workoutLog.end }}
+      </button>
+    } @else {
+      <button type="button" class="button button--secondary" (click)="start()">
+        <app-icon name="play" />
+        {{ t().workoutLog.start }}
+      </button>
+    }
+  </div>
+
+  <app-listen-card (starting)="recorder.prepare()" />
+
+  @if (recorder.active(); as workout) {
+    @if (workout.exercises.length > 0) {
+      <app-exercise-list
+        [exercises]="workout.exercises"
+        [newestFirst]="true"
+        (changed)="recorder.setExercises($event)"
+      />
+    }
+    <button type="button" class="text-button text-button--danger" (click)="discard()">
+      <app-icon name="delete" />
+      {{ t().workoutLog.discard }}
+    </button>
+  } @else if (saved(); as entry) {
+    <section class="card saved" aria-labelledby="saved-heading">
+      <h2 id="saved-heading" class="section-heading" tabindex="-1">
+        {{ t().workoutLog.saved }}: {{ entry.title }}
+      </h2>
+      <p>{{ entry.facts }}</p>
+      <div class="button-row">
+        <a class="button button--primary" [routerLink]="['/log', entry.id]">
+          <app-icon name="log" />
+          {{ t().workoutLog.openEntry }}
+        </a>
+        <button
+          type="button"
+          class="button button--secondary"
+          (click)="exportMenu.open([entry.entry])"
+        >
+          <app-icon name="download" />
+          {{ t().workoutLog.export.action }}
+        </button>
+        <button type="button" class="button button--secondary" (click)="run({ kind: 'reopen' })">
+          <app-icon name="replay" />
+          {{ t().workoutLog.reopen }}
+        </button>
+      </div>
+    </section>
+  } @else {
+    <p class="hint">{{ t().workoutLog.intro }}</p>
+  }
+
+  <app-command-list [groups]="t().workoutLog.commandGroups" />
+</main>
+
+<app-export-menu #exportMenu />
+<app-name-dialog
+  [maxLength]="nameLimit"
+  [suggestions]="exerciseNames()"
+  (saved)="run({ kind: 'exercise', name: $event })"
+/>

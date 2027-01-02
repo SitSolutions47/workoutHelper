@@ -48,6 +48,7 @@ export class SessionCommands {
       case 'rest':
       case 'stopwatch':
       case 'switch':
+      case 'log':
         return t.voice.onlyInListener;
     }
     // Everything else is about the time that is running.

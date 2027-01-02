@@ -34,14 +34,24 @@
         [format]="t().units.minutesShort"
         [valueText]="t().units.minutes"
       />
-      <app-stepper
-        [formField]="entryForm.rounds"
-        [label]="t().log.rounds"
-        [step]="limits.rounds.step"
-        [valueText]="t().units.rounds"
-      />
+      @if (!exercises()) {
+        <app-stepper
+          [formField]="entryForm.rounds"
+          [label]="t().log.rounds"
+          [step]="limits.rounds.step"
+          [valueText]="t().units.rounds"
+        />
+      }
     </div>
   </section>
+
+  @if (exercises(); as exercises) {
+    <app-exercise-list [exercises]="exercises" (changed)="changeExercises($event)" />
+    <button type="button" class="button button--secondary" (click)="openExport(exportMenu)">
+      <app-icon name="download" />
+      {{ t().workoutLog.export.action }}
+    </button>
+  }
 
   <section class="card stack" [attr.aria-label]="t().log.noteLabel">
     <label class="field">
@@ -131,6 +141,8 @@
       </button>
     }
   </section>
+
+  <app-export-menu #exportMenu />
 
   @if (punches(); as rounds) {
     <section class="card stack" aria-labelledby="punches-heading">

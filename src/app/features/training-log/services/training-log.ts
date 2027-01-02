@@ -1,4 +1,4 @@
-import { Service, computed, effect, inject, signal } from '@angular/core';
+import { Service, computed, inject, signal } from '@angular/core';
 import { createId } from '../../../core/id/create-id';
 import { LocalStorage } from '../../../core/storage/local-storage';
 import { parseList } from '../../../core/storage/parse';
@@ -16,7 +16,9 @@ export class TrainingLog {
   private readonly storage = inject(LocalStorage);
   private readonly protection = inject(StorageProtection);
 
-  private readonly _entries = signal(parseList(this.storage.read(LOG_KEY), parseLogEntry));
+  private readonly _entries = signal<readonly LogEntry[]>(
+    parseList(this.storage.read(LOG_KEY), parseLogEntry),
+  );
   readonly entries = this._entries.asReadonly();
 
   /** Detail labels used before, most recent first, to suggest them again. */
@@ -28,9 +30,14 @@ export class TrainingLog {
     ),
   ]);
 
-  constructor() {
-    effect(() => this.storage.write(LOG_KEY, this._entries()));
-  }
+  /** Names of exercises done before, most recent first. */
+  readonly exerciseNames = computed(() => [
+    ...new Set(
+      this._entries().flatMap((entry) =>
+        (entry.exercises ?? []).map(({ name }) => name).filter((name) => name !== ''),
+      ),
+    ),
+  ]);
 
   find(id: string): LogEntry | undefined {
     return this._entries().find((entry) => entry.id === id);
@@ -56,22 +63,28 @@ export class TrainingLog {
 
   add(entry: Omit<LogEntry, 'id'>): LogEntry {
     const added: LogEntry = { ...entry, id: createId() };
-    this._entries.update((entries) => [added, ...entries]);
+    this.change((entries) => [added, ...entries]);
     this.protection.request();
     return added;
   }
 
   update(id: string, changes: Partial<Omit<LogEntry, 'id'>>): void {
-    this._entries.update((entries) =>
+    this.change((entries) =>
       entries.map((entry) => (entry.id === id ? { ...entry, ...changes } : entry)),
     );
   }
 
   remove(id: string): void {
-    this._entries.update((entries) => entries.filter((entry) => entry.id !== id));
+    this.change((entries) => entries.filter((entry) => entry.id !== id));
   }
 
   restore(entry: LogEntry): void {
-    this._entries.update((entries) => [entry, ...entries]);
+    this.change((entries) => [entry, ...entries]);
+  }
+
+  /** Saves right away: the app may be closed the moment something was logged. */
+  private change(change: (entries: readonly LogEntry[]) => readonly LogEntry[]): void {
+    this._entries.update(change);
+    this.storage.write(LOG_KEY, this._entries());
   }
 }

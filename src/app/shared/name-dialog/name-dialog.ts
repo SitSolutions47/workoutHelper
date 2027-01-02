@@ -34,11 +34,19 @@ interface NameRequest {
             type="text"
             autocomplete="off"
             enterkeyhint="done"
+            [attr.list]="suggestions().length > 0 ? 'name-dialog-suggestions' : null"
             [formField]="nameForm.name"
             [attr.aria-invalid]="showError()"
             [attr.aria-describedby]="showError() ? 'name-dialog-error' : null"
           />
         </label>
+        @if (suggestions().length > 0) {
+          <datalist id="name-dialog-suggestions">
+            @for (name of suggestions(); track name) {
+              <option [value]="name"></option>
+            }
+          </datalist>
+        }
         @if (showError()) {
           <p id="name-dialog-error" class="error-text">{{ request()?.required }}</p>
         }
@@ -54,6 +62,8 @@ interface NameRequest {
 })
 export class NameDialog {
   readonly maxLength = input.required<number>();
+  /** Names used before. */
+  readonly suggestions = input<readonly string[]>([]);
   readonly saved = output<string>();
 
   protected readonly t = inject(I18n).t;

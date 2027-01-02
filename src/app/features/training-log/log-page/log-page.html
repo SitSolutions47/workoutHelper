@@ -1,4 +1,15 @@
 <app-page-header [heading]="t().log.heading">
+  @if (workoutLogs().length > 0) {
+    <button
+      type="button"
+      class="icon-button"
+      aria-haspopup="dialog"
+      [attr.aria-label]="t().workoutLog.export.allHeading"
+      (click)="exportMenu.open(workoutLogs())"
+    >
+      <app-icon name="download" />
+    </button>
+  }
   <a class="icon-button" routerLink="/log/new" [attr.aria-label]="t().log.add">
     <app-icon name="add" />
   </a>
@@ -73,3 +84,5 @@
     </a>
   }
 </main>
+
+<app-export-menu #exportMenu />

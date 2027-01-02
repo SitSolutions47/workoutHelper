@@ -89,6 +89,9 @@ const HALVES: ReadonlyMap<string, number> = new Map([
 
 const AND: ReadonlySet<string> = new Set(['and', 'und']);
 
+/** German glues it to the rest of the number: "zweihundertfünfzig". */
+const HUNDRED = 'hundred';
+
 /** The "-er" ending makes a number mean seconds: "30er Wechsel", "Dreißiger". */
 const SECONDS_ENDING = 'er';
 
@@ -218,7 +221,8 @@ export function numberValue(token: string): number | undefined {
   return DECIMAL.test(token) ? Number(token) : wordValue(token);
 }
 
-interface SpokenNumber {
+/** A number found in a phrase. */
+export interface SpokenNumber {
   readonly value: number;
   /** Index of the first token after the number. */
   readonly end: number;
@@ -227,7 +231,7 @@ interface SpokenNumber {
   readonly seconds: boolean;
 }
 
-function readNumber(tokens: readonly string[], start: number): SpokenNumber | undefined {
+export function readNumber(tokens: readonly string[], start: number): SpokenNumber | undefined {
   const token = tokens[start];
   let value = DECIMAL.test(token) ? Number(token) : wordValue(token);
   if (value === undefined) {
@@ -247,6 +251,17 @@ function readNumber(tokens: readonly string[], start: number): SpokenNumber | un
     value += ones;
     end++;
   }
+  // "two hundred (and) fifty", "a hundred"
+  if (tokens[end] === HUNDRED && value >= 1 && value < 10) {
+    const next = readNumber(tokens, AND.has(tokens[end + 1]) ? end + 2 : end + 1);
+    const rest = next && !next.article && !next.seconds && next.value < 100 ? next : undefined;
+    return {
+      value: value * 100 + (rest?.value ?? 0),
+      end: rest?.end ?? end + 1,
+      article: false,
+      seconds: false,
+    };
+  }
   // "half a minute"
   if (token === 'half' && ARTICLES.has(tokens[end])) {
     end++;
@@ -262,6 +277,18 @@ function wordValue(word: string): number | undefined {
   const simple = ONES.get(word) ?? TENS.get(word) ?? HALVES.get(word);
   if (simple !== undefined) {
     return simple;
+  }
+  if (word === HUNDRED) {
+    return 100;
+  }
+  // "hundertzwanzig", "zweihundertfünfzig"
+  const hundreds = /^(.*?)hundert(?:und)?(.*)$/.exec(word);
+  if (hundreds) {
+    const count = hundreds[1] === '' ? 1 : ONES.get(hundreds[1]);
+    const rest = hundreds[2] === '' ? 0 : wordValue(hundreds[2]);
+    return count !== undefined && count > 0 && count < 10 && rest !== undefined && rest < 100
+      ? count * 100 + rest
+      : undefined;
   }
   // "zweieinhalb" = 2.5
   if (word.endsWith('einhalb')) {

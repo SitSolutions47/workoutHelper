@@ -105,5 +105,13 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/active-listener/active-listener').then((m) => m.ActiveListener),
   },
+  {
+    path: 'listen/log',
+    title: 'workoutLog',
+    loadComponent: () =>
+      import('./features/workout-log/workout-log-page/workout-log-page').then(
+        (m) => m.WorkoutLogPage,
+      ),
+  },
   { path: '**', redirectTo: '' },
 ];
