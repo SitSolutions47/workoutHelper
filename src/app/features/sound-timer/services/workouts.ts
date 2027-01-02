@@ -1,6 +1,7 @@
 import { Service } from '@angular/core';
 import { createId } from '../../../core/id/create-id';
 import {
+  WORKOUT_LIMITS,
   Workout,
   WorkoutStep,
   copyWorkout,
@@ -15,7 +16,14 @@ export const WORKOUTS_KEY = 'sound-timer.workouts.v1';
 @Service()
 export class Workouts extends GroupedList<Workout> {
   constructor() {
-    super({ items: WORKOUTS_KEY, groups: 'sound-timer.workout-groups.v1' }, parseWorkout);
+    super(
+      {
+        items: WORKOUTS_KEY,
+        groups: 'sound-timer.workout-groups.v1',
+        maxNameLength: WORKOUT_LIMITS.name,
+      },
+      parseWorkout,
+    );
   }
 
   create(name: string): Workout {

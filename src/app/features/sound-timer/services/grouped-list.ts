@@ -4,6 +4,7 @@ import { LocalStorage } from '../../../core/storage/local-storage';
 import { parseList } from '../../../core/storage/parse';
 import { StorageProtection } from '../../../core/storage/storage-protection';
 import { Group, Groupable, Section, groupItems, moveElement, parseGroup } from '../model/group';
+import { findFreeName, isSameName, withSuffix } from '../model/unique-name';
 
 /** What favorites and workouts have in common. */
 export interface ListItem extends Groupable {
@@ -19,6 +20,15 @@ export interface RemovedGroup {
   readonly itemIds: readonly string[];
 }
 
+interface ListOptions {
+  /** Storage keys. */
+  readonly items: string;
+  readonly groups: string;
+  readonly maxNameLength: number;
+  /** Whether no two items may have the same name. Added ones get a number if necessary. */
+  readonly hasUniqueNames?: boolean;
+}
+
 /** A stored list that the user sorts and groups. Every change is saved right away. */
 export abstract class GroupedList<Item extends ListItem> {
   private readonly _all;
@@ -31,17 +41,22 @@ export abstract class GroupedList<Item extends ListItem> {
   readonly sections: Signal<readonly Section<Item>[]>;
 
   protected constructor(
-    keys: { readonly items: string; readonly groups: string },
+    private readonly options: ListOptions,
     parseItem: (value: unknown) => Item | undefined,
   ) {
     const storage = inject(LocalStorage);
-    this._all = signal<readonly Item[]>(parseList(storage.read(keys.items), parseItem));
-    this._groups = signal<readonly Group[]>(parseList(storage.read(keys.groups), parseGroup));
+    this._all = signal<readonly Item[]>([]);
+    this._groups = signal<readonly Group[]>(parseList(storage.read(options.groups), parseGroup));
     this.all = this._all.asReadonly();
     this.groups = this._groups.asReadonly();
     this.sections = computed(() => groupItems(this._all(), this._groups()));
-    effect(() => storage.write(keys.items, this._all()));
-    effect(() => storage.write(keys.groups, this._groups()));
+    // One by one, because older data and backups may have the same name twice. The last one is
+    // usually the oldest and keeps it.
+    for (const item of parseList(storage.read(options.items), parseItem).reverse()) {
+      this.insert(item, 0);
+    }
+    effect(() => storage.write(options.items, this._all()));
+    effect(() => storage.write(options.groups, this._groups()));
   }
 
   /** An independent copy with new ids. */
@@ -51,20 +66,39 @@ export abstract class GroupedList<Item extends ListItem> {
     return this._all().find((item) => item.id === id);
   }
 
-  add(item: Item, index = 0): void {
+  /** Whether another item has this name and it can't be used again. */
+  isNameTaken(name: string, exceptId?: string): boolean {
+    return (
+      this.options.hasUniqueNames === true &&
+      this._all().some((item) => item.id !== exceptId && isSameName(item.name, name))
+    );
+  }
+
+  /** The name, with a number if it's taken. */
+  freeName(name: string): string {
+    return findFreeName(name, (other) => this.isNameTaken(other), this.options.maxNameLength);
+  }
+
+  /** Returns the item as it was added: its name can be different if it was taken. */
+  add(item: Item, index = 0): Item {
     this.protection.request();
-    this._all.update((all) => [...all.slice(0, index), item, ...all.slice(index)]);
+    return this.insert(item, index);
   }
 
   update(id: string, changes: Partial<Omit<Item, 'id'>>): void {
     this.updateAll((item) => (item.id === id ? { ...item, ...changes } : item));
   }
 
-  /** Adds a copy right after the original. */
-  duplicate(item: Item, name: string): Item {
-    const copy = this.copy(item, name);
-    this.add(copy, this._all().findIndex(({ id }) => id === item.id) + 1);
-    return copy;
+  /** Adds a copy right after the original. `suffixOf` tells the first copy from the next ones. */
+  duplicate(item: Item, suffixOf: (number: number) => string): Item {
+    const nameOf = (number: number) =>
+      withSuffix(item.name, suffixOf(number), this.options.maxNameLength);
+    let number = 1;
+    while (this.isNameTaken(nameOf(number))) {
+      number++;
+    }
+    const index = this._all().findIndex(({ id }) => id === item.id) + 1;
+    return this.add(this.copy(item, nameOf(number)), index);
   }
 
   /** Returns the removed item's index, so it can be added back there, or -1 if not found. */
@@ -135,6 +169,12 @@ export abstract class GroupedList<Item extends ListItem> {
   restoreGroup({ group, index, itemIds }: RemovedGroup): void {
     this._groups.update((groups) => [...groups.slice(0, index), group, ...groups.slice(index)]);
     this.updateAll((item) => (itemIds.includes(item.id) ? { ...item, groupId: group.id } : item));
+  }
+
+  private insert(item: Item, index: number): Item {
+    const added: Item = { ...item, name: this.freeName(item.name) };
+    this._all.update((all) => [...all.slice(0, index), added, ...all.slice(index)]);
+    return added;
   }
 
   protected updateAll(change: (item: Item) => Item): void {

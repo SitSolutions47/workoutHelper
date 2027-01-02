@@ -77,7 +77,7 @@ export class TimerSetup {
     const t = this.t().timer;
     const favorite = this.favorite();
     if (!favorite || !this.isChanged()) {
-      this.openSaveDialog();
+      this.openSaveDialog(favorite);
       return;
     }
     this.saveMenu().open(t.saveChanges, [
@@ -86,7 +86,7 @@ export class TimerSetup {
         label: t.updateFavorite(favorite.name),
         run: () => this.updateFavorite(favorite),
       },
-      { icon: 'star-outline', label: t.saveAsNew, run: () => this.openSaveDialog() },
+      { icon: 'star-outline', label: t.saveAsNew, run: () => this.openSaveDialog(favorite) },
     ]);
   }
 
@@ -98,10 +98,12 @@ export class TimerSetup {
     });
   }
 
-  private openSaveDialog(): void {
+  /** A variant of a favorite starts with its details, as they usually only change a little. */
+  private openSaveDialog(original?: Favorite): void {
+    const title = settingsTitle(this.draft(), this.t());
     this.detailsDialog().open({
       title: this.t().presets.saveTitle,
-      initial: { name: settingsTitle(this.draft(), this.t()), description: '' },
+      initial: original ?? { name: this.favorites.freeName(title), description: '' },
       save: (details) => {
         this.presets.linkDraft(this.favorites.create(this.draft(), details).id);
         this.toaster.show({ message: this.t().timer.favoriteSaved(details.name) });

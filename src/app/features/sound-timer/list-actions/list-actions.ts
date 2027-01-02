@@ -89,7 +89,8 @@ export class ListActions<Item extends ListItem> {
 
   /** Asks for the details of a new item. */
   askDetails(title: string, name: string, save: (details: ItemDetails) => void): void {
-    this.detailsDialog().open({ title, initial: { name, description: '' }, save });
+    const initial = { name: this.list().freeName(name), description: '' };
+    this.detailsDialog().open({ title, initial, save });
   }
 
   createGroup(): void {
@@ -99,6 +100,7 @@ export class ListActions<Item extends ListItem> {
   private rename(item: Item): void {
     this.detailsDialog().open({
       title: this.t().list.renameTitle,
+      id: item.id,
       initial: item,
       save: (details) => this.list().update(item.id, details as Partial<Item>),
     });
@@ -141,7 +143,7 @@ export class ListActions<Item extends ListItem> {
   }
 
   private duplicate(item: Item): void {
-    const copy = this.list().duplicate(item, this.t().workouts.copyName(item.name));
+    const copy = this.list().duplicate(item, this.t().workouts.copySuffix);
     this.toaster.show({ message: this.t().workouts.duplicated(copy.name) });
   }
 

@@ -59,12 +59,29 @@ describe('Sharing', () => {
     const received = packageOf(await receiver.readLink(link));
     expect(received).toEqual({ item: timer, sounds: [] });
 
-    expect(await receiver.add(received)).toEqual({ path: ['/'], soundsSaved: true });
+    expect(await receiver.add(received)).toEqual({
+      name: 'Sparring',
+      path: ['/'],
+      soundsSaved: true,
+    });
     expect(TestBed.inject(Favorites).all()[0]).toMatchObject({
       name: 'Sparring',
       description: 'Hart',
       settings,
     });
+  });
+
+  it('gives a received timer a number if its name is taken', async () => {
+    const link = await switchDevice().createLink(timer);
+    const receiver = switchDevice();
+    const received = packageOf(await receiver.readLink(link));
+    await receiver.add(received);
+    expect((await receiver.add(received)).name).toBe('Sparring (2)');
+    expect(
+      TestBed.inject(Favorites)
+        .all()
+        .map(({ name }) => name),
+    ).toEqual(['Sparring (2)', 'Sparring']);
   });
 
   it('sends a workout with own sounds as a file', async () => {
@@ -135,7 +152,11 @@ describe('Sharing', () => {
     favorites.create(settings, { name: 'Vorhanden' });
     const received = packageOf(await receiver.readLink(link));
     expect(received.item).toEqual(group);
-    expect(await receiver.add(received)).toEqual({ path: ['/'], soundsSaved: true });
+    expect(await receiver.add(received)).toEqual({
+      name: 'Sparringstag',
+      path: ['/'],
+      soundsSaved: true,
+    });
 
     const sections = favorites.sections();
     expect(sections.map((s) => [s.group?.name, s.items.map(({ name }) => name)])).toEqual([

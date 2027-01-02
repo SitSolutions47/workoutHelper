@@ -721,6 +721,7 @@ export const en: Translations = {
     saveTitle: 'Save as favorite',
     nameLabel: 'Name',
     nameRequired: 'Please enter a name.',
+    nameTaken: 'This name is already taken.',
     descriptionLabel: 'Description (optional)',
     groupLabel: 'Group',
     noGroup: 'No group',
@@ -747,7 +748,7 @@ export const en: Translations = {
       'Put together a whole training session: several timers and breaks in a row, with titles, notes and announcements.',
     create: 'New workout',
     defaultName: 'My workout',
-    copyName: (name) => `${name} (copy)`,
+    copySuffix: (number) => (number === 1 ? ' (copy)' : ` (copy ${number})`),
     summary: (parts, rounds, duration) =>
       [
         parts === 1 ? '1 part' : `${parts} parts`,

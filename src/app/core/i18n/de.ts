@@ -737,6 +737,7 @@ export const de = {
     saveTitle: 'Als Favorit speichern',
     nameLabel: 'Name',
     nameRequired: 'Bitte gib einen Namen ein.',
+    nameTaken: 'Diesen Namen gibt es schon.',
     descriptionLabel: 'Beschreibung (optional)',
     groupLabel: 'Gruppe',
     noGroup: 'Keine Gruppe',
@@ -763,7 +764,7 @@ export const de = {
       'Stell dir ein ganzes Training zusammen: mehrere Timer und Pausen nacheinander, mit Titeln, Notizen und Ansagen.',
     create: 'Neues Workout',
     defaultName: 'Mein Workout',
-    copyName: (name: string) => `${name} (Kopie)`,
+    copySuffix: (number: number) => (number === 1 ? ' (Kopie)' : ` (Kopie ${number})`),
     summary: (parts: number, rounds: number, duration: string) =>
       [
         parts === 1 ? '1 Teil' : `${parts} Teile`,

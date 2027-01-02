@@ -14,6 +14,8 @@ export type ItemDetails = Pick<ListItem, 'name' | 'description' | 'groupId'>;
 
 interface DetailsRequest {
   readonly title: string;
+  /** The item that is changed, if it isn't a new one. */
+  readonly id?: string;
   readonly initial: ItemDetails;
   readonly save: (details: ItemDetails) => void;
 }
@@ -44,9 +46,7 @@ interface DetailsRequest {
           />
           <span class="field-meta">
             <span id="details-name-error" class="error-text">
-              @if (showNameError()) {
-                {{ t().presets.nameRequired }}
-              }
+              {{ nameError() }}
             </span>
             <span id="details-name-count">{{ nameCount() }}</span>
           </span>
@@ -117,6 +117,7 @@ export class DetailsDialog {
 
   protected readonly t = inject(I18n).t;
   protected readonly title = signal('');
+  private readonly itemId = signal<string | undefined>(undefined);
   private save: DetailsRequest['save'] | undefined;
 
   private readonly model = signal({
@@ -131,6 +132,9 @@ export class DetailsDialog {
       maxLength(path.name, FAVORITE_LIMITS.name);
       validate(path.name, ({ value }) =>
         value().trim() === '' ? { kind: 'required' } : undefined,
+      );
+      validate(path.name, ({ value }) =>
+        this.list().isNameTaken(value(), this.itemId()) ? { kind: 'taken' } : undefined,
       );
       maxLength(path.description, FAVORITE_LIMITS.description);
       maxLength(path.newGroupName, GROUP_NAME_LIMIT);
@@ -154,6 +158,8 @@ export class DetailsDialog {
           });
           this.close();
         },
+        // The keyboard may cover the message, so the field it's about gets the focus.
+        onInvalid: (field) => field().errorSummary()[0]?.fieldTree().focusBoundControl(),
       },
     },
   );
@@ -167,6 +173,16 @@ export class DetailsDialog {
   protected readonly showNameError = computed(
     () => this.detailsForm.name().touched() && this.detailsForm.name().invalid(),
   );
+  protected readonly nameError = computed(() => {
+    if (!this.showNameError()) {
+      return '';
+    }
+    const isTaken = this.detailsForm
+      .name()
+      .errors()
+      .some(({ kind }) => kind === 'taken');
+    return isTaken ? this.t().presets.nameTaken : this.t().presets.nameRequired;
+  });
   protected readonly isNewGroup = computed(() => this.model().groupId === NEW_GROUP);
   protected readonly showGroupError = computed(
     () => this.detailsForm.newGroupName().touched() && this.detailsForm.newGroupName().invalid(),
@@ -181,11 +197,12 @@ export class DetailsDialog {
 
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
-  open({ title, initial, save }: DetailsRequest): void {
+  open({ title, id, initial, save }: DetailsRequest): void {
     const groupExists = this.list()
       .groups()
       .some((group) => group.id === initial.groupId);
     this.title.set(title);
+    this.itemId.set(id);
     this.save = save;
     this.detailsForm().reset({
       name: initial.name.slice(0, FAVORITE_LIMITS.name),

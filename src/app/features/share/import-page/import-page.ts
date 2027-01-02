@@ -118,11 +118,11 @@ export class ImportPage {
       return;
     }
     this.isAdding.set(true);
-    const { path, soundsSaved } = await this.sharing.add(found);
+    const { name, path, soundsSaved } = await this.sharing.add(found);
     await this.router.navigate([...path], { replaceUrl: true });
     const t = this.t().import;
     this.toaster.show({
-      message: soundsSaved ? t.added(itemName(found.item)) : t.soundsFailed,
+      message: soundsSaved ? t.added(name) : t.soundsFailed,
     });
   }
 

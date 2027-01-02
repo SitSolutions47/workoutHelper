@@ -87,10 +87,12 @@ export class Sharing {
    * Adds a received item to the favorites or workouts; a group stays one. Returns where it can be
    * found, and whether all of its sounds could be stored.
    */
-  async add({
-    item,
-    sounds,
-  }: SharedPackage): Promise<{ readonly path: readonly string[]; readonly soundsSaved: boolean }> {
+  async add({ item, sounds }: SharedPackage): Promise<{
+    /** As it was added: a name that was taken got a number. */
+    readonly name: string;
+    readonly path: readonly string[];
+    readonly soundsSaved: boolean;
+  }> {
     const newIds = new Map<string, string>();
     const used = new Set(ownSoundIds(item));
     const wanted = sounds.filter((sound) => used.has(sound.id));
@@ -114,18 +116,21 @@ export class Sharing {
     const groupName = item.kind === 'group' ? item.name : undefined;
     const timerGroup = groupName && hasTimers ? this.favorites.addGroup(groupName) : undefined;
     const workoutGroup = groupName && hasWorkouts ? this.workouts.addGroup(groupName) : undefined;
+    let name = itemName(item);
     let path = ['/'];
     // New items go to the top, so the last one comes first to keep the order.
     for (const entry of entries.reverse()) {
       if (entry.kind === 'timer') {
-        const { name, description, settings } = entry;
-        this.favorites.create(settings, { name, description, groupId: timerGroup?.id });
+        const { description, settings } = entry;
+        const details = { name: entry.name, description, groupId: timerGroup?.id };
+        const added = this.favorites.create(settings, details);
+        name = groupName ?? added.name;
       } else {
         const workout = copyWorkout({ ...entry.workout, groupId: workoutGroup?.id });
         this.workouts.add(workout);
         path = groupName ? ['/workouts'] : ['/workouts', workout.id];
       }
     }
-    return { path, soundsSaved };
+    return { name, path, soundsSaved };
   }
 }

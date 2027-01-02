@@ -62,12 +62,65 @@ describe('Favorites', () => {
     const { id: groupId } = favorites.addGroup('Boxen');
     favorites.create(settings(3), { name: 'B', groupId });
     const a = favorites.create(settings(12), { name: 'A', groupId });
-    const copy = favorites.duplicate(a, 'A (Kopie)');
+    const copy = favorites.duplicate(a, () => ' (Kopie)');
 
     expect(overview()).toEqual(['Boxen: A,A (Kopie),B']);
     expect(copy.id).not.toBe(a.id);
     expect(copy.settings).toEqual(a.settings);
     expect(copy.settings.soundIds).not.toBe(a.settings.soundIds);
+  });
+
+  describe('names', () => {
+    const names = () => favorites.all().map(({ name }) => name);
+
+    it('are only taken by others', () => {
+      const { id } = favorites.create(settings(12), { name: 'Sparring' });
+      expect(favorites.isNameTaken(' sparring ')).toBe(true);
+      expect(favorites.isNameTaken('Sparring', id)).toBe(false);
+      expect(favorites.isNameTaken('Sparring lang')).toBe(false);
+    });
+
+    it('get a number when a favorite comes without asking', () => {
+      const sparring = favorites.create(settings(12), { name: 'Sparring' });
+      expect(favorites.create(settings(6), { name: 'Sparring' }).name).toBe('Sparring (2)');
+
+      // Deleted, its name used again, and then restored.
+      const index = favorites.remove(sparring.id);
+      favorites.create(settings(3), { name: 'Sparring' });
+      favorites.add(sparring, index);
+      expect(new Set(names()).size).toBe(3);
+    });
+
+    it('of copies stay different, also when they are long', () => {
+      const suffix = (number: number) => (number === 1 ? ' (Kopie)' : ` (Kopie ${number})`);
+      const long = favorites.create(settings(12), { name: 'x'.repeat(40) });
+      favorites.duplicate(long, suffix);
+      favorites.duplicate(long, suffix);
+      expect(names()).toEqual([
+        'x'.repeat(40),
+        `${'x'.repeat(30)} (Kopie 2)`,
+        `${'x'.repeat(32)} (Kopie)`,
+      ]);
+    });
+
+    it('that were the same in older data become different, the oldest keeps its name', () => {
+      const entry = (id: string, name: string) => ({
+        id,
+        name,
+        description: id,
+        settings: settings(3),
+      });
+      localStorage.setItem(
+        'workout-helper.sound-timer.favorites.v1',
+        JSON.stringify([entry('c', 'Sack'), entry('b', 'Pratzen'), entry('a', 'sack')]),
+      );
+      favorites = restart();
+      expect(favorites.all().map(({ id, name }) => `${id} ${name}`)).toEqual([
+        'c Sack (2)',
+        'b Pratzen',
+        'a sack',
+      ]);
+    });
   });
 
   it('moves favorites within and between groups', () => {

@@ -209,7 +209,7 @@ export class WorkoutEditor {
   protected duplicate(): void {
     const workout = this.workout();
     if (workout) {
-      const copy = this.workouts.duplicate(workout, this.t().workouts.copyName(workout.name));
+      const copy = this.workouts.duplicate(workout, this.t().workouts.copySuffix);
       void this.router
         .navigate(['/workouts'])
         .then(() => this.toaster.show({ message: this.t().workouts.duplicated(copy.name) }));
@@ -250,7 +250,7 @@ export class WorkoutEditor {
     const t = this.t();
     this.detailsDialog().open({
       title: t.presets.saveTitle,
-      initial: { name: title, description: '' },
+      initial: { name: this.favorites.freeName(title), description: '' },
       save: (details) => {
         this.favorites.create(settings, details);
         this.toaster.show({ message: t.timer.favoriteSaved(details.name) });

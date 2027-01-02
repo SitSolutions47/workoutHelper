@@ -11,25 +11,31 @@ import { GroupedList } from './grouped-list';
 
 export const FAVORITES_KEY = 'sound-timer.favorites.v1';
 
-/** Stores the user's favorite timers. */
+/** Stores the user's favorite timers. No two have the same name. */
 @Service()
 export class Favorites extends GroupedList<Favorite> {
   constructor() {
-    super({ items: FAVORITES_KEY, groups: 'sound-timer.favorite-groups.v1' }, parseFavorite);
+    super(
+      {
+        items: FAVORITES_KEY,
+        groups: 'sound-timer.favorite-groups.v1',
+        maxNameLength: FAVORITE_LIMITS.name,
+        hasUniqueNames: true,
+      },
+      parseFavorite,
+    );
   }
 
   create(
     settings: TimerSettings,
     details: Pick<Favorite, 'name'> & Partial<Pick<Favorite, 'description' | 'groupId'>>,
   ): Favorite {
-    const favorite: Favorite = {
+    return this.add({
       description: '',
       ...details,
       id: createId(),
       settings: copyTimerSettings(settings),
-    };
-    this.add(favorite);
-    return favorite;
+    });
   }
 
   /** The first favorite with exactly these settings. */
@@ -55,7 +61,7 @@ export class Favorites extends GroupedList<Favorite> {
     return {
       ...favorite,
       id: createId(),
-      name: name.slice(0, FAVORITE_LIMITS.name),
+      name,
       settings: copyTimerSettings(favorite.settings),
     };
   }

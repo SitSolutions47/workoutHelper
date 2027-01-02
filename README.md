@@ -26,7 +26,8 @@ combinations, colors, signal tones — so you react instead of anticipating.
   to round or in the last 30 seconds of a round
 - Rounds can be announced: "Round 3 of 6", "Last round", and the middle of each round
 - The last used timer starts with one tap; any configuration can be saved as a named favorite, and a
-  changed favorite can be updated or saved as a new one
+  changed favorite can be updated or saved as a new one, which starts with the same name and
+  description. No two favorites can have the same name; received and duplicated ones get a number
 - The screen stays awake while a timer runs. The large display fills it in landscape, to be read from
   across the gym
 
